@@ -15,9 +15,12 @@ and refreshes before each release. ESR documents path parameters alone, `commodi
 `countryCode` and `marketYear`, and the tasks take every one. The documentation lists XML
 beside JSON among the forms that each operation produces; the package asks for JSON, so XML
 is the one documented choice that a caller cannot make
-(https://github.com/xippios/sdk-usda-esr/issues/82). What the package adds is one destination's series over market
-years and filters that select records of an exports answer, of the release list and of the
-packaged lists: `week_ending_date` keeps the rows of the week that the caller names, since ESR
+(https://github.com/xippios/sdk-usda-esr/issues/82). It is not offered, since it carries the
+records of the JSON answer, which the package reads already: the maintainer's decision of
+2026-12-04 (https://github.com/xippios/sdk-usda-esr/issues/82#issuecomment-7407569125). What
+the package adds is one destination's series over market years and filters that select
+records of an exports answer, of the release list and of the packaged lists:
+`week_ending_date` keeps the rows of the week that the caller names, since ESR
 takes no week. It ranks no destination, picks no week of its own accord, the newest say, and
 derives no figure from the records: a caller reads every record as ESR sends it from
 `get_exports`.
@@ -119,7 +122,7 @@ from xippios.usda.esr import list_commodities, list_countries
 
 result = list_countries(region_id=11)  # ESR's region WESTERN HEMISPHERE (list_regions)
 [c.country_code for c in result.data][:3]  # [1010, 1220, 1610], 40 in upstream order
-result.meta.endpoint, result.meta.retrieved_at  # "ESRData_GetCountries", 2026-10-28T19:19:52Z
+result.meta.endpoint, result.meta.retrieved_at  # "ESRData_GetCountries", the list's fetch time
 list_countries(search="united").data  # 4120, 5200, 7830: code, name, description or GENC code
 list_countries(search="deu").data  # 4280 GERMANY, by its GENC code "DEU"
 list_commodities(search="wheat").data  # 101 to 107 and 201 Wheat Products

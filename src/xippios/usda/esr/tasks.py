@@ -84,14 +84,16 @@ The ``list_*`` tasks answer from the four lists packaged under ``reference/`` an
 upstream call (https://github.com/xippios/sdk-usda-esr/pull/4). Core's ``PackagedList`` reads
 the file and builds ``meta`` (sdk-core ADR-0041, decision 1): ``meta.endpoint`` is the operation
 the list was fetched from (``"ESRData_GetCountries"``), ``meta.retrieved_at`` is when the
-package fetched the list, the file's ``fetched``, a UTC time to the second
-(``2026-10-28T19:19:52Z`` for the countries), and ``meta.vintage`` is ``None``: upstream gives
-these lists no release identifier, and a fetch date is not one. ``meta.published_at`` stays
-``None``, and so does ``meta.total``, since upstream reports no count (sdk-core ADR-0034). The
-records keep upstream's order, field names (snake_cased) and values, padding included. Their
-filters only select records of the packaged list (sdk-core ADR-0028), and ``meta.request``
-carries those given: ``region_id`` is named after upstream's ``regionId``, checked against the
-packaged regions list and matched exactly (https://github.com/xippios/sdk-usda-esr/issues/27),
+package fetched the list, the file's ``fetched``, a UTC time to the second that the table of
+``reference/README.md`` lists, and ``meta.vintage`` is ``None``: upstream gives these lists no
+release identifier, and a fetch date is not one. No docstring states the day, which the next
+refresh would leave false (https://github.com/xippios/sdk-usda-esr/issues/81).
+``meta.published_at`` stays ``None``, and so does ``meta.total``, since upstream reports no
+count (sdk-core ADR-0034). The records keep upstream's order, field names (snake_cased) and
+values, padding included. Their filters only select records of the packaged list (sdk-core
+ADR-0028), and ``meta.request`` carries those given: ``region_id`` is named after upstream's
+``regionId``, checked against the packaged regions list and matched exactly
+(https://github.com/xippios/sdk-usda-esr/issues/27),
 ``search`` is the package's own (the four operations take no parameters), a
 case-insensitive substring match on codes, as digits, on names and, for countries, on GENC codes
 (``xippios.core.matches``).
@@ -232,8 +234,10 @@ and over MCP.
 
 ``list_countries`` is a reference list an agent needs whole to find codes (sdk-core ADR-0038;
 https://github.com/xippios/sdk-usda-esr/pull/4): 211 countries when packaged, past the default
-of 200 rows, so its cap is 250 rows; the whole list is 28,936 bytes of compact JSON over MCP as
-packaged, within the default 64 KB, which it keeps. Its note names its filters, ``region_id``
+of 200 rows, so its cap is 250 rows; the whole answer, its records and its ``meta`` with the
+regions' names, is 29,170 bytes of compact JSON over MCP as packaged, within the default 64 KB,
+which it keeps, as ``tests/test_lists.py`` measures it
+(https://github.com/xippios/sdk-usda-esr/issues/91). Its note names its filters, ``region_id``
 and ``search`` (§8). ``list_commodities``, 44 rows, fits the default and keeps the family's
 bounds, but it has a filter, so its entry carries a note naming ``search`` and nothing else.
 ``list_regions`` (12 rows) and ``list_units_of_measure`` (5) have no filter and no entry.
@@ -740,8 +744,7 @@ async def list_commodities_async(*, search: str | None = None) -> Result[list[Co
     (``list_units_of_measure``), e.g. ``104`` Wheat - White, ``401`` Corn, ``801``
     Soybeans (all ``1``, Metric Tons), ``1404`` All Upland Cotton (``2``, Running Bales).
     Names are upstream's, unchanged. ``meta.retrieved_at`` is when the package fetched the
-    list (2026-10-28, UTC); ``meta.vintage`` is empty, as upstream gives the list no
-    release identifier.
+    list; ``meta.vintage`` is empty, as upstream gives the list no release identifier.
 
     Args:
         search: Keep the commodities where this text occurs, ignoring case, in the code
@@ -772,8 +775,8 @@ async def list_countries_async(
     padded with spaces, and kept so: ``country_name`` to eight characters
     (``"CANADA  "``), ``country_description`` to 31 (``"CANADA"`` and 25 spaces); only
     ``9990`` and the description of ``1`` are unpadded. ``meta.retrieved_at`` is when the
-    package fetched the list (2026-10-28, UTC); ``meta.vintage`` is empty, as upstream
-    gives the list no release identifier.
+    package fetched the list; ``meta.vintage`` is empty, as upstream gives the list no
+    release identifier.
 
     Args:
         region_id: Keep the countries of this ESR region, an integer as ``list_regions``
@@ -815,9 +818,8 @@ async def list_regions_async() -> Result[list[Region]]:
     ``1`` EUROPEAN UNION - 27, ``4`` FORMER SOVIET UNION-12, ``8`` INDIA, ``5`` JAPAN,
     ``9`` OTHER ASIA AND OCEANIA, ``2`` OTHER EUROPE, ``6`` TAIWAN, ``99`` UNKNOWN, ``11``
     WESTERN HEMISPHERE. Every one holds at least one country of ``list_countries``.
-    ``meta.retrieved_at`` is when the package fetched the list (2026-10-28, UTC);
-    ``meta.vintage`` is empty, as upstream gives the list no release identifier. Takes no
-    parameters.
+    ``meta.retrieved_at`` is when the package fetched the list; ``meta.vintage`` is empty,
+    as upstream gives the list no release identifier. Takes no parameters.
     """
     packaged = PackagedList.load(PACKAGE, "regions")
     return Result(data=packaged.parse(Region, source=SOURCE), meta=packaged.meta(SOURCE))
@@ -833,8 +835,8 @@ async def list_units_of_measure_async() -> Result[list[UnitOfMeasure]]:
     and skins, 1601 to 1603), ``4`` NUMBER (1604, 1606, 1607) and ``5`` Pounds (1605,
     1608). The name field is plural upstream, ``unit_names``, and stays so; the names are
     upstream's, unchanged. ``enums.UnitId`` names the same ids. ``meta.retrieved_at`` is
-    when the package fetched the list (2026-10-28, UTC); ``meta.vintage`` is empty, as
-    upstream gives the list no release identifier. Takes no parameters.
+    when the package fetched the list; ``meta.vintage`` is empty, as upstream gives the list
+    no release identifier. Takes no parameters.
     """
     packaged = PackagedList.load(PACKAGE, "unitsOfMeasure")
     return Result(data=packaged.parse(UnitOfMeasure, source=SOURCE), meta=packaged.meta(SOURCE))
