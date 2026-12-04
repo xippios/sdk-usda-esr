@@ -912,13 +912,16 @@ def test_an_unreleased_market_year_over_http(replay_fixture: ReplayFixture) -> N
 async def test_the_series_tool_states_the_most_one_call_spends() -> None:
     """Ten market years and the release list are 11 requests, and core's four attempts for
     each make 44: the description an agent reads says so (conventions §8; sdk-core ADR-0061,
-    decision 8; way P4 of https://github.com/xippios/sdk-usda-esr/issues/62)."""
+    decision 8; way P4 of https://github.com/xippios/sdk-usda-esr/issues/62). It says when the
+    meta names a release: where the call reads the release list and the list names
+    ``end_year`` as the commodity's current market year
+    (https://github.com/xippios/sdk-usda-esr/issues/70)."""
     tools = {tool.name: tool for tool in await server.list_tools()}
     description = " ".join((tools["usda_esr_get_weekly_series"].description or "").split())
     assert "at most 11 requests, 44 attempts with retries" in description
     assert "meta.notes" in description, "the note on the market years is named"
     assert (
-        "Where ``end_year`` is the commodity's current market year, ``meta.vintage`` is its "
+        "Where the list is read and names ``end_year`` as current, ``meta.vintage`` is its "
         "release time as ESR prints it and ``meta.published_at`` that time without a zone; "
         "otherwise both stay empty"
     ) in description, "when the release is named, and how (sdk-usda-esr#70; conventions §4)"

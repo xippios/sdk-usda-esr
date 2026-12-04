@@ -1440,8 +1440,11 @@ async def test_the_exports_tool_states_its_refusal_and_its_requests() -> None:
     no data for answers the empty list with a note, where it said that it raises, and states
     the most that one call sends, retries counted: the release list and the exports, each up
     to four attempts (conventions §8; sdk-core ADR-0061, decision 8;
-    https://github.com/xippios/sdk-usda-esr/issues/88). It says when the meta names a release,
-    in the current market year alone (https://github.com/xippios/sdk-usda-esr/issues/70). The
+    https://github.com/xippios/sdk-usda-esr/issues/88). It says when the meta names a release:
+    where the call reads the release list and the list names the market year asked as the
+    commodity's current one, and not in January's window, when a calendar-year commodity's
+    current market year comes before the calendar year and reads no list
+    (https://github.com/xippios/sdk-usda-esr/issues/70). The
     cap's note states it too and names both filters, ``country_code`` and ``week_ending_date``
     (https://github.com/xippios/sdk-usda-esr/issues/36). The family's test holds the
     description under 1,000 characters."""
@@ -1454,9 +1457,9 @@ async def test_the_exports_tool_states_its_refusal_and_its_requests() -> None:
     assert "(1900) raises" not in description
     assert "at most 2 requests, 8 attempts with retries" in description
     assert (
-        "In the commodity's current market year, ``meta.vintage`` is its release time as ESR "
-        "prints it and ``meta.published_at`` that time without a zone; in another, both stay "
-        "empty"
+        "Where the list is read and names ``market_year`` as current, ``meta.vintage`` is its "
+        "release time as ESR prints it and ``meta.published_at`` that time without a zone; "
+        "otherwise both stay empty"
     ) in description, "when the release is named, and how (sdk-usda-esr#70; conventions §4)"
     assert "since the records state no release" not in description
     note = tasks.MCP_CAPS["get_exports"].note
