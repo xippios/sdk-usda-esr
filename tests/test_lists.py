@@ -10,10 +10,14 @@ succeed silently; its route's call count shows that none is made. ``meta`` is co
 time, ``vintage`` ``None``, and ``request`` without the filters left ``None``.
 """
 
+import ast
 import dataclasses
+import inspect
 import json
+import re
 from collections import Counter
 from datetime import UTC, datetime
+from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +33,7 @@ from xippios.usda.esr.mcp import server
 from xippios.usda.esr.models import Commodity, Country, Region, UnitOfMeasure
 from xippios.usda.esr.params import PACKAGE
 
+ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = Path(__file__).parent / "fixtures"
 LISTS: list[tuple[str, str, str, str, type[BaseModel], int]] = [
     # task, packaged list, operation it came from, wrapper (fixture directory), model, records
@@ -67,6 +72,22 @@ def _recorded(wrapper: str, model: type[BaseModel]) -> list[Any]:
     """The records of ``tests/fixtures/<wrapper>/all.json``, parsed into ``model``."""
     body = json.loads(load_fixture(FIXTURES / wrapper / "all.json").response.body)
     return [model.model_validate(record) for record in body]
+
+
+def _caps_doc() -> str:
+    """The docstring of ``tasks.MCP_CAPS``, the string that follows its assignment, its lines
+    joined by single spaces."""
+    body = ast.parse(inspect.getsource(tasks)).body
+    for node, after in pairwise(body):
+        if (
+            isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and node.target.id == "MCP_CAPS"
+            and isinstance(after, ast.Expr)
+            and isinstance(after.value, ast.Constant)
+        ):
+            return " ".join(str(after.value.value).split())
+    raise AssertionError("MCP_CAPS has no docstring")
 
 
 @pytest.mark.anyio
@@ -125,6 +146,21 @@ async def test_list_tool_end_to_end(
     assert not respx_mock.calls
 
 
+def test_no_text_dates_a_packaged_list_by_hand() -> None:
+    """When the package fetched a list stands in its file, in each answer's
+    ``meta.retrieved_at`` and in the table of ``reference/README.md``, which
+    ``tests/test_params.py`` holds to the files, so no list task's docstring, its MCP tool's
+    description, nor the docstring of ``tasks`` nor the README states the day by hand, which the
+    next refresh would leave false (https://github.com/xippios/sdk-usda-esr/issues/81)."""
+    texts = {
+        "README.md": (ROOT / "README.md").read_text(encoding="utf-8"),
+        "tasks": tasks.__doc__ or "",
+        **{task: getattr(tasks, task).__doc__ or "" for task in IDS},
+    }
+    days = sorted({f"{_fetched(name):%Y-%m-%d}" for _, name, *_ in LISTS})
+    assert [(where, day) for where, text in texts.items() for day in days if day in text] == []
+
+
 def test_the_list_caps() -> None:
     """``list_countries`` has rows of its own and a note naming both filters; ``list_commodities``
     keeps the family's bounds with a note naming ``search``; the filterless lists have no entry
@@ -168,6 +204,20 @@ async def test_countries_over_mcp_are_whole_under_their_own_cap(
     assert [row["country_code"] for row in united["data"]] == [4120, 5200, 7830]
     assert united["meta"]["request"] == {"search": "united"}
     assert not respx_mock.calls
+
+
+def test_the_caps_docstring_states_the_countries_answer_as_measured() -> None:
+    """The docstring of ``MCP_CAPS`` states the bytes of the whole countries answer over MCP, its
+    records and its ``meta`` with the regions' names, measured here on the packaged list, so a
+    change of the list or of the envelope fails here until the figure follows
+    (https://github.com/xippios/sdk-usda-esr/issues/91)."""
+    text = cap_result(tasks.list_countries(), tasks.MCP_CAPS["list_countries"])
+    size = len(text.encode())
+    assert size < DEFAULT_BYTES, "within the default byte bound it keeps"
+    assert "names" in json.loads(text)["meta"], "the regions' names are counted"
+    stated = re.search(r"([\d,]+) bytes of compact JSON over MCP", _caps_doc())
+    assert stated is not None, "the docstring states the size"
+    assert int(stated.group(1).replace(",", "")) == size
 
 
 def test_the_country_note_is_what_an_agent_reads_when_the_list_outgrows_its_cap() -> None:
