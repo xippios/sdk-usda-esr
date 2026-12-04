@@ -1200,6 +1200,33 @@ def test_get_exports_reads_the_release_list_from_the_calendar_year_on(
 
 
 @pytest.mark.usefixtures("in_2026")
+def test_the_week_s_refusal_names_the_release_list_where_the_call_read_it(
+    replay_fixture: Callable[[str, str], respx.Route], respx_mock: respx.MockRouter
+) -> None:
+    """Recorded: 2027 in 2026 reads the release list, then the exports of wheat white for every
+    country, whose weeks end from 2026-06-04 to 2026-10-15. A Wednesday among them is refused
+    after both requests, and the refusal says that the list was read and the exports were
+    requested, as the refusals of ``_check_released`` say the read (conventions §5, a task that
+    refuses after a request words what was sent; https://github.com/xippios/sdk-usda-esr/issues/36).
+    A market year before the calendar year reads no list, and its refusal names the exports
+    alone (``test_a_date_that_ends_no_week_is_refused_naming_the_nearest``)."""
+    replay_fixture(RELEASES, "all")
+    replay_fixture(ALL, "wheat_white_2027")
+    with pytest.raises(InvalidRequestError) as info:
+        tasks.get_exports(WHEAT_WHITE, 2027, week_ending_date=date(2026, 10, 14))
+    assert str(info.value) == (
+        "week_ending_date 2026-10-14 ends no week of ESR's answer for commodity 104, every "
+        "country, market year 2027; the week ending dates of the answer nearest to it: "
+        "2026-10-08, 2026-10-15. The release list was read, the exports were requested and no "
+        "row is returned: pass one of those dates, or omit week_ending_date for every week."
+    )
+    assert [str(call.request.url) for call in respx_mock.calls] == [
+        RELEASE_DATES,
+        f"{EXPORTS}/104/allCountries/marketYear/2027",
+    ]
+
+
+@pytest.mark.usefixtures("in_2026")
 def test_get_exports_of_a_commodity_the_release_list_lacks(
     monkeypatch: pytest.MonkeyPatch, respx_mock: respx.MockRouter
 ) -> None:
