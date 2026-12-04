@@ -23,6 +23,18 @@ src/xippios/usda/esr/
                    check or a name reads, and the market year's checks
   enums.py         IntEnum UnitId from the packaged unitsOfMeasure; never edited by hand
   reference/       commodities, countries, regions and unitsOfMeasure as packaged
+scripts/
+  probe_first_years.py  one run of at most 40 requests with the key, each sent once through
+                   the package's client: market year 2024 of the every-country form for one
+                   commodity of each month in which market years start, then a bisection of
+                   the years down to 1900; it keeps every answer but a redirect's, at which it
+                   stops, records no fixture and prints each group's first year with records
+                   and last year without
+  probe_pages.py   one run of 4 requests without a key, each sent once: the text of 7 CFR part
+                   20 and three pages of FAS's weekly export sales site; it keeps every
+                   answer but a redirect's, which its line names, writes nothing under
+                   docs/upstream/ and prints the sentences that name a quantity, a release
+                   day or a time zone
 tests/
   test_lists.py    the list tasks answer the recorded lists from the package, without a call
   test_series.py   the weekly series replays the recorded exports answers: order only
@@ -33,9 +45,15 @@ tests/
   test_refresh_upstream.py  the snapshot script's own pages, notes and paragraph on the
                    kit of the FAS portal, offline
   test_observed.py docs/upstream/OBSERVED.md as committed: each note's probe, its files
+  test_probe_first_years.py  probe_first_years.py's limit, its bisection, its run answered
+                   from memory and its stops, offline
+  test_probe_pages.py  probe_pages.py's pages, its limit, its run answered from memory, its
+                   stops and its reading, offline
   test_readme.py   README.md's scope against the snapshot: each documented parameter a
                    task takes or the README names, and each format besides JSON named
 docs/
   upstream/        also OBSERVED.md, the notes by hand on what ESR does but never documents,
-                   and openapi/, the ESR parts of the portal's and the backend's documents
+                   openapi/, the ESR parts of the portal's and the backend's documents, and
+                   pages/cfr-7-part-20.xml, the rule under which exporters report, as the
+                   eCFR serves it
 ```

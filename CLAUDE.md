@@ -91,9 +91,12 @@ the package does with it; `_client.classify` maps ESR's own answers once.
   `get_time_series` does, and a released year answering `[]` adds no rows
   (https://github.com/xippios/sdk-usda-esr/pull/10); its `meta.notes` names each market year
   answered with its count of rows, in the order of the rows, and each passed over, since no
-  record states its market year (https://github.com/xippios/sdk-usda-esr/issues/23). Where
-  ESR's data begins is not established, so no lower bound beyond four digits is set
-  (`params.EARLIEST_MARKET_YEAR`).
+  record states its market year (https://github.com/xippios/sdk-usda-esr/issues/23). For one
+  commodity of each month in which market years start, ESR's records begin in market year
+  1985, or 1986 for soybean cake & meal (October), and every earlier year read, back to 1962,
+  answers `[]` (`docs/upstream/OBSERVED.md`, "Where ESR's data begins"); no lower bound beyond
+  four digits is set, since a floor would be a rule of the package's own (conventions §14,
+  sentence 3; `params.EARLIEST_MARKET_YEAR`).
 - ESR's 400 for a path value that is not an integer is mapped to `InvalidRequestError`;
   never sent, since parameters are `int`.
 - api.data.gov's 403 for an invalid key is mapped by the gateway to `AuthError` naming the
