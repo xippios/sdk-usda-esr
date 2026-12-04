@@ -357,6 +357,31 @@ async def test_a_field_esr_adds_fails_the_check_naming_it(
     assert "271828" not in str(failed.value), "a value is never named"
 
 
+UNIT_RECORDINGS = [
+    ("get_country_data", "wheat_white_canada_2027"),
+    ("get_all_countries_data", "all_upland_cotton_2026"),
+    ("get_all_countries_data", "hides_1601_2025"),
+    ("get_all_countries_data", "hides_1605_2025"),
+    ("get_all_countries_data", "beef_muscle_cuts_2025"),
+]
+"""The exports recordings of 2026-12-04 that hold records, in metric tons, running bales,
+pieces, pounds and metric tons (https://github.com/xippios/sdk-usda-esr/issues/25)."""
+
+
+@pytest.mark.parametrize(("wrapper", "case"), UNIT_RECORDINGS)
+async def test_every_unit_recorded_sends_the_fields_the_model_reads(
+    wrapper: str,
+    case: str,
+    replay_fixture: ReplayFixture,
+    assert_fields_read: Callable[[type[UpstreamModel], object, str], None],
+) -> None:
+    """An exports record in another unit sends no field that the wheat and cottonseed records
+    lack: the model reads every field of every record kept."""
+    replay_fixture(wrapper, case)
+    answer = await client.get_answer(_path(wrapper, case))
+    assert_fields_read(CommodityData, answer.payload, case)
+
+
 async def test_an_answer_without_records_fails_the_check(
     replay_fixture: ReplayFixture,
     assert_fields_read: Callable[[type[UpstreamModel], object, str], None],

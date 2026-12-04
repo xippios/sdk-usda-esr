@@ -307,22 +307,32 @@ def test_a_range_into_next_year_reads_the_release_list_first(
     respx_mock: respx.MockRouter,
 ) -> None:
     """2024 to 2027 in 2026: the release list (wheat white's current market year 2027),
-    then the four yearly requests, oldest first. 2025 to 2027 were not recorded for this
-    pair: ``year_2099``'s recorded ``[]`` is moved to their URLs and stands in for the
-    request order only (upstream's ``wheat_white_2027`` recording has 20 rows to Canada),
-    so the rows are not asserted. The range ends in the current market year, so the meta
-    names its release from the list the call read, with no request more: ``meta.vintage``
-    as ESR prints it and ``meta.published_at`` naive and flagged, which no exports body sets
-    (https://github.com/xippios/sdk-usda-esr/issues/70; conventions §4)."""
+    then the four yearly requests, oldest first. 2024 and 2027 replay their recordings,
+    ``wheat_white_canada_2027`` recorded 2026-12-04 with 26 weeks to 2026-11-26; 2025 and
+    2026 were not recorded for this pair: ``year_2099``'s recorded ``[]`` is moved to their
+    URLs and stands in for the request order only, so the rows are 2024's and 2027's. The
+    range ends in the current market year, so the meta names its release from the list the
+    call read, with no request more: ``meta.vintage`` as ESR prints it and
+    ``meta.published_at`` naive and flagged, which no exports body sets
+    (https://github.com/xippios/sdk-usda-esr/issues/70; conventions §4). The list was
+    recorded before the 2027 answer, so its release is older than the newest week: the
+    task names the release that the list states and compares no week with it."""
     route = _serve(
         respx_mock,
         {
             RELEASE_DATES: (RELEASES, "all"),
             _country_url(2024): (COUNTRY, "wheat_white_canada_2024"),
-            **{_country_url(year): (COUNTRY, "year_2099") for year in (2025, 2026, 2027)},
+            **{_country_url(year): (COUNTRY, "year_2099") for year in (2025, 2026)},
+            _country_url(2027): (COUNTRY, "wheat_white_canada_2027"),
         },
     )
     result = tasks.get_weekly_series(WHEAT_WHITE, CANADA, start_year=2024, end_year=2027)
+    recorded = _recorded(COUNTRY, "wheat_white_canada_2024") + _recorded(
+        COUNTRY, "wheat_white_canada_2027"
+    )
+    assert len(result.data) == 54 + 26
+    assert result.data == recorded, "2024's rows, then 2027's, unchanged"
+    assert result.data[-1].week_ending_date == date(2026, 11, 26)
     assert sent_urls(route) == [
         RELEASE_DATES,
         _country_url(2024),

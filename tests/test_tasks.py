@@ -7,6 +7,7 @@ import inspect
 import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
 
 import httpx
@@ -271,6 +272,64 @@ def test_valid_codes_without_exports_are_an_empty_result(
         "every country at once and no rows: the commodity asked for alone is named (#85)"
     )
     assert route.call_count == 1
+
+
+def test_a_commodity_of_the_unit_number_without_exports_in_2025(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """Recorded 2026-12-04: cattle hides cut into croupons (1604), one of the three
+    commodities whose unit is NUMBER (4), answer ``[]`` to every country in market year 2025,
+    so no recording holds a quantity in that unit (``docs/upstream/OBSERVED.md``, "The
+    quantities in each unit")."""
+    route = replay_fixture(ALL, "hides_1604_2025")
+    result = tasks.get_exports(1604, 2025)
+    assert sent_urls(route) == [f"{EXPORTS}/1604/allCountries/marketYear/2025"]
+    assert result.data == []
+    assert result.meta.notes == []
+    assert set(result.meta.names) == {"commodity_code"}
+    assert route.call_count == 1
+
+
+UNITS = {
+    UnitId.METRIC_TONS: ("beef_muscle_cuts_2025", 1701, 2025, 289, "Metric Tons"),
+    UnitId.RUNNING_BALES: ("all_upland_cotton_2026", 1404, 2026, 277, "Running Bales"),
+    UnitId.PIECES: ("hides_1601_2025", 1601, 2025, 281, "Pieces"),
+    UnitId.POUNDS: ("hides_1605_2025", 1605, 2025, 71, "Pounds"),
+}
+"""Each unit an every-country recording of 2026-12-04 holds: its case, commodity and market
+year, the records it keeps and the unit's packaged name. The recordings of 1404, 1601 and
+1701 keep the newest weeks of answers of 1,587, 1,007 and 3,600 records, and that of 1605 the
+whole answer; NUMBER (4) has none, since 1604 answered ``[]``."""
+
+
+@pytest.mark.usefixtures("in_2026")
+@pytest.mark.parametrize("unit", list(UNITS), ids=lambda unit: unit.name.lower())
+def test_each_unit_recorded_comes_in_whole_numbers(
+    replay_fixture: ReplayFixture, unit: UnitId
+) -> None:
+    """The eight quantities of every record come as whole numbers in each unit recorded, none
+    null, and the model reads them as ``Decimal`` unchanged: a null or a fraction would change
+    the model, and none came (https://github.com/xippios/sdk-usda-esr/issues/25). Market year
+    2026 of All Upland Cotton reads the release list in 2026; its current market year there is
+    2027, so no release is named."""
+    case, commodity_code, market_year, kept, name = UNITS[unit]
+    if market_year == 2026:
+        replay_fixture(RELEASES, "all")
+    route = replay_fixture(ALL, case)
+    result = tasks.get_exports(commodity_code, market_year)
+    assert sent_urls(route) == [f"{EXPORTS}/{commodity_code}/allCountries/marketYear/{market_year}"]
+    assert len(result.data) == kept
+    assert {r.unit_id for r in result.data} == {unit}
+    assert result.meta.names["unit_id"] == {str(unit.value): name}
+    quantities = [
+        value
+        for record in result.data
+        for value in record.model_dump().values()
+        if isinstance(value, Decimal)
+    ]
+    assert len(quantities) == 8 * kept, "eight quantities in each record, none null"
+    assert all(value == value.to_integral_value() for value in quantities), "whole numbers"
+    assert (result.meta.vintage, result.meta.published_at) == (None, None)
 
 
 def test_no_release_has_no_newest_release() -> None:
@@ -1231,6 +1290,37 @@ def test_a_year_that_reads_the_release_list_but_is_not_current_names_no_release(
     assert releases.call_count == 1
     assert (result.meta.vintage, result.meta.published_at) == (None, None)
     assert result.meta.published_at_naive is False
+
+
+@pytest.mark.usefixtures("in_2026")
+def test_one_country_in_the_current_market_year_names_its_release(
+    replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
+) -> None:
+    """Recorded 2026-12-04: wheat white to Canada in market year 2027, 26 weeks from
+    2026-06-04 to 2026-11-26. In 2026 the call reads the release list first, then the one
+    destination, and names wheat white's release as for every country
+    (https://github.com/xippios/sdk-usda-esr/issues/70). The list was recorded before the
+    exports, so its release is older than their newest week: the task names the release
+    that the list states and compares no week with it."""
+    replay_fixture(RELEASES, "all")
+    replay_fixture(COUNTRY, "wheat_white_canada_2027")
+    result = tasks.get_exports(WHEAT_WHITE, 2027, country_code=CANADA)
+    assert [str(call.request.url) for call in respx_mock.calls] == [
+        RELEASE_DATES,
+        f"{EXPORTS}/104/countryCode/1220/marketYear/2027",
+    ]
+    assert len(result.data) == 26
+    assert {(r.commodity_code, r.country_code, r.unit_id) for r in result.data} == {
+        (104, 1220, UnitId.METRIC_TONS)
+    }
+    assert (result.data[0].week_ending_date, result.data[-1].week_ending_date) == (
+        date(2026, 6, 4),
+        date(2026, 11, 26),
+    )
+    assert result.meta.request == {"commodity_code": 104, "market_year": 2027, "country_code": 1220}
+    assert result.meta.vintage == RELEASED
+    assert result.meta.published_at == datetime(2026, 10, 22, 8, 30, 42, 670000)
+    assert result.meta.published_at_naive is True
 
 
 @pytest.mark.anyio

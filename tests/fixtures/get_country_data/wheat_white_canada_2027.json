@@ -1,0 +1,69 @@
+{
+  "recorded_at": "2026-12-04T16:43:53.938271Z",
+  "request": {
+    "body": null,
+    "body_base64": false,
+    "content_type": null,
+    "method": "GET",
+    "url": "https://api.fas.usda.gov/api/esr/exports/commodityCode/104/countryCode/1220/marketYear/2027"
+  },
+  "response": {
+    "body": "[{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":312,\"accumulatedExports\":312,\"outstandingSales\":818,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":1130,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-06-04T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":199,\"accumulatedExports\":511,\"outstandingSales\":1332,\"grossNewSales\":713,\"currentMYNetSales\":713,\"currentMYTotalCommitment\":1843,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-06-11T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":171,\"accumulatedExports\":682,\"outstandingSales\":1161,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":1843,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-06-18T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":284,\"accumulatedExports\":966,\"outstandingSales\":684,\"grossNewSales\":0,\"currentMYNetSales\":-193,\"currentMYTotalCommitment\":1650,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-06-25T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":230,\"accumulatedExports\":1196,\"outstandingSales\":454,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":1650,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-07-02T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":113,\"accumulatedExports\":1309,\"outstandingSales\":1196,\"grossNewSales\":855,\"currentMYNetSales\":855,\"currentMYTotalCommitment\":2505,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-07-09T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":226,\"accumulatedExports\":1535,\"outstandingSales\":970,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":2505,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-07-16T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":114,\"accumulatedExports\":1649,\"outstandingSales\":856,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":2505,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-07-23T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":286,\"accumulatedExports\":1935,\"outstandingSales\":570,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":2505,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-07-30T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":37,\"accumulatedExports\":1972,\"outstandingSales\":533,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":2505,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-08-06T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":170,\"accumulatedExports\":2142,\"outstandingSales\":363,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":2505,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-08-13T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":285,\"accumulatedExports\":2427,\"outstandingSales\":933,\"grossNewSales\":855,\"currentMYNetSales\":855,\"currentMYTotalCommitment\":3360,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-08-20T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":112,\"accumulatedExports\":2539,\"outstandingSales\":821,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":3360,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-08-27T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":255,\"accumulatedExports\":2794,\"outstandingSales\":566,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":3360,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-09-03T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":169,\"accumulatedExports\":2963,\"outstandingSales\":397,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":3360,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-09-10T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":57,\"accumulatedExports\":3020,\"outstandingSales\":1737,\"grossNewSales\":1397,\"currentMYNetSales\":1397,\"currentMYTotalCommitment\":4757,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-09-17T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":368,\"accumulatedExports\":3388,\"outstandingSales\":1369,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":4757,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-09-24T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":112,\"accumulatedExports\":3500,\"outstandingSales\":1257,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":4757,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-10-01T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":114,\"accumulatedExports\":3614,\"outstandingSales\":1140,\"grossNewSales\":0,\"currentMYNetSales\":-3,\"currentMYTotalCommitment\":4754,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-10-08T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":197,\"accumulatedExports\":3811,\"outstandingSales\":943,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":4754,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-10-15T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":254,\"accumulatedExports\":4065,\"outstandingSales\":1544,\"grossNewSales\":855,\"currentMYNetSales\":855,\"currentMYTotalCommitment\":5609,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-10-22T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":199,\"accumulatedExports\":4264,\"outstandingSales\":1345,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":5609,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-10-29T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":112,\"accumulatedExports\":4376,\"outstandingSales\":1233,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":5609,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-11-05T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":29,\"accumulatedExports\":4405,\"outstandingSales\":1204,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":5609,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-11-12T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":420,\"accumulatedExports\":4825,\"outstandingSales\":784,\"grossNewSales\":0,\"currentMYNetSales\":0,\"currentMYTotalCommitment\":5609,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-11-19T00:00:00\"},{\"commodityCode\":104,\"countryCode\":1220,\"weeklyExports\":85,\"accumulatedExports\":4910,\"outstandingSales\":1554,\"grossNewSales\":855,\"currentMYNetSales\":855,\"currentMYTotalCommitment\":6464,\"nextMYOutstandingSales\":0,\"nextMYNetSales\":0,\"unitId\":1,\"weekEndingDate\":\"2026-11-26T00:00:00\"}]",
+    "body_base64": false,
+    "headers": [
+      [
+        "date",
+        "Fri, 04 Dec 2026 16:43:55 GMT"
+      ],
+      [
+        "content-type",
+        "application/json; charset=utf-8"
+      ],
+      [
+        "access-control-allow-headers",
+        "X-Api-Key"
+      ],
+      [
+        "access-control-allow-origin",
+        "*"
+      ],
+      [
+        "age",
+        "1"
+      ],
+      [
+        "strict-transport-security",
+        "max-age=31536000; includeSubDomains; preload"
+      ],
+      [
+        "vary",
+        "Accept-Encoding"
+      ],
+      [
+        "via",
+        "https/1.1 api-umbrella (ApacheTrafficServer [cMsSf ])"
+      ],
+      [
+        "x-cache",
+        "MISS"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "x-ratelimit-limit",
+        "1000"
+      ],
+      [
+        "x-ratelimit-remaining",
+        "999"
+      ],
+      [
+        "x-frame-options",
+        "DENY"
+      ]
+    ],
+    "status": 200
+  }
+}
