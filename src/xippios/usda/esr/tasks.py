@@ -15,24 +15,30 @@ they are checked against the packaged lists before any call, since ESR answers a
 with an empty list. A market year is ESR's, named by the year it ends in and different per
 commodity; nothing is re-based.
 
-Release metadata (https://github.com/xippios/sdk-usda-esr/pull/3): an exports answer states
-no release of its own, so ``get_exports`` and ``get_weekly_series`` leave ``meta.vintage`` and
-``meta.published_at`` ``None``: ``vintage`` is set only from a release identifier that upstream
-states for the data answered, and a week computed from the records is none (conventions §4;
-https://github.com/xippios/sdk-usda-esr/issues/67). ``get_release_dates`` is the way to learn
-when ESR released the data (https://github.com/xippios/sdk-usda-esr/pull/7; sdk-core ADR-0041,
-decision 2). Its ``meta.published_at`` is the newest ``releaseTimeStamp`` as upstream gives it,
-naive, with ``meta.published_at_naive`` set: the snapshot states no time zone for it (the
-program page that might say Eastern answers 403 to headless clients,
-``docs/upstream/FETCHED.md``), and none is invented, since an invented zone could shift
-the time by hours in an as-of store. Its ``meta.vintage`` is that time in the form upstream
-prints it (``"2026-10-22T08:30:42.67"``), upstream's release identifier: where the identifier
-is the timestamp text, ``vintage`` holds the text and ``published_at`` its parsed value with
-the flag (conventions §4). The record keeps no text beside the parsed time, which keeps every
-digit upstream sends (https://github.com/xippios/sdk-usda-esr/issues/69), so the release list's
-wrapper hands the task each release time as upstream sent it beside the records, its
-``ReleaseList``, and ``vintage`` is the newest record's, unchanged. Both are ``None`` for an
-empty answer.
+Release metadata (https://github.com/xippios/sdk-usda-esr/pull/3): an exports record states
+no release of its own, and a week computed from the records is none (conventions §4;
+https://github.com/xippios/sdk-usda-esr/issues/67). ESR's release list states, for each
+commodity, its current market year and the time of the last release of its export data, which
+can revise several market years, so that time names the release of the current market year
+alone: where ``get_exports`` asks for it, or ``get_weekly_series``' range ends in it, the task
+has read the list for its refusal of an unreleased year and sets ``meta.vintage`` to the
+commodity's ``releaseTimeStamp`` as upstream prints it and ``meta.published_at`` to its parsed
+time with ``meta.published_at_naive``, with no request more; for another market year both stay
+``None`` (``_release_meta``; https://github.com/xippios/sdk-usda-esr/issues/70, the maintainer's
+decision of 2026-12-04). ``get_release_dates`` is the way to learn when ESR released the data
+(https://github.com/xippios/sdk-usda-esr/pull/7; sdk-core ADR-0041, decision 2). Its
+``meta.published_at`` is the newest ``releaseTimeStamp`` as upstream gives it, naive, with
+``meta.published_at_naive`` set: no page states a time zone for it, and the rule under which
+exporters report names eastern time for their deadlines and the daily reports, none for the
+weekly publication (``docs/upstream/OBSERVED.md``, "The zone of ``releaseTimeStamp``"), so none
+is invented, since an invented zone could shift the time by hours in an as-of store. Its
+``meta.vintage`` is that time in the form upstream prints it (``"2026-10-22T08:30:42.67"``),
+upstream's release identifier: where the identifier is the timestamp text, ``vintage`` holds
+the text and ``published_at`` its parsed value with the flag (conventions §4). The record keeps
+no text beside the parsed time, which keeps every digit upstream sends
+(https://github.com/xippios/sdk-usda-esr/issues/69), so the release list's wrapper hands the
+task each release time as upstream sent it beside the records, its ``ReleaseList``, and
+``vintage`` is the newest record's, unchanged. Both are ``None`` for an empty answer.
 
 Change detection is ``get_release_dates``' parameter ``since``
 (https://github.com/xippios/sdk-usda-esr/pull/9): the ``meta.vintage`` text of an earlier call,
@@ -76,9 +82,10 @@ year on and refuses one past the commodity's current market year, so that no dat
 answer, the empty list, and an unreleased year another (conventions §5;
 https://github.com/xippios/sdk-usda-esr/issues/21). The series' ``meta.endpoint`` is the
 operation the records come from, ``meta.request`` carries every parameter, ``meta.vintage``
-and ``meta.published_at`` stay ``None``, as for ``get_exports``, and ``meta.notes`` names
-each market year answered with its count of rows, in the order of the rows, and each passed
-over, since no record states its market year (https://github.com/xippios/sdk-usda-esr/issues/23).
+and ``meta.published_at`` name the release of its ``end_year`` where that is the current market
+year, as for ``get_exports``, and ``meta.notes`` names each market year answered with its count
+of rows, in the order of the rows, and each passed over, since no record states its market year
+(https://github.com/xippios/sdk-usda-esr/issues/23).
 
 The ``list_*`` tasks answer from the four lists packaged under ``reference/`` and make no
 upstream call (https://github.com/xippios/sdk-usda-esr/pull/4). Core's ``PackagedList`` reads
@@ -101,6 +108,7 @@ case-insensitive substring match on codes, as digits, on names and, for countrie
 
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime
+from typing import NamedTuple
 
 from xippios.core import (
     Answer,
@@ -379,10 +387,10 @@ async def get_exports_async(
     year ESR has not released raises ``NotFoundError`` naming the commodity's current one,
     since ESR answers it as a year without exports; an empty list means no exports. A market
     year ESR holds no data for (1900) answers the empty list with a note. One call sends at
-    most 2 requests, 8 attempts with retries. ``meta.vintage`` and ``meta.published_at`` stay
-    empty, since the records state no release: ``get_release_dates`` gives it. Every country
-    at once is one row per destination and week, over a thousand for some commodities; one
-    country is up to 54 rows.
+    most 2 requests, 8 attempts with retries. In the commodity's current market year,
+    ``meta.vintage`` is its release time as ESR prints it and ``meta.published_at`` that time
+    without a zone; in another, both stay empty. Every country at once can be over a thousand
+    rows; one country is up to 54.
 
     Args:
         commodity_code: ESR commodity code, an integer, e.g. ``104`` (Wheat - White),
@@ -418,7 +426,7 @@ async def get_exports_async(
     }
     country = "every country" if country_code is None else f"country {country_code}"
     what = f"commodity {commodity_code}, {country}, market year {market_year}"
-    listed = await _check_released(
+    release = await _check_released(
         commodity_code,
         market_year,
         refused=lambda latest: (
@@ -426,6 +434,7 @@ async def get_exports_async(
             f"exports; ask for market year {latest} or an earlier one"
         ),
     )
+    vintage, published_at = _release_meta(release, market_year)
     try:
         if country_code is None:
             endpoint = "ESRData_GetAllCountriesData"
@@ -435,14 +444,26 @@ async def get_exports_async(
             answer = await api.get_country_data(commodity_code, country_code, market_year)
     except NoDataForYear as exc:
         absent = ResultMeta(
-            source=SOURCE, endpoint=endpoint, request=request, notes=[_no_data(exc, what)]
+            source=SOURCE,
+            endpoint=endpoint,
+            request=request,
+            vintage=vintage,
+            published_at=published_at,
+            published_at_naive=published_at is not None,
+            notes=[_no_data(exc, what)],
         )
         return Result(data=[], meta=absent)
     records = answer.payload
     if week_ending_date is not None:
-        records = _one_week(records, week_ending_date, what, listed=listed)
+        records = _one_week(records, week_ending_date, what, listed=release is not None)
     meta = ResultMeta(
-        source=SOURCE, endpoint=endpoint, retrieved_at=answer.retrieved_at, request=request
+        source=SOURCE,
+        endpoint=endpoint,
+        retrieved_at=answer.retrieved_at,
+        request=request,
+        vintage=vintage,
+        published_at=published_at,
+        published_at_naive=published_at is not None,
     )
     return Result(data=records, meta=meta)
 
@@ -548,28 +569,43 @@ _RELEASE_LIST_READ = "The release list was read and no exports were requested."
 refusals of ``_check_released`` (conventions §5; sdk-core ADR-0054, amendment 2026-11-22)."""
 
 
-def _release_of(commodity_code: int, releases: list[DataReleaseInfo]) -> DataReleaseInfo:
-    """The commodity's record of ESR's release list, unchanged; ``NotFoundError`` if absent.
+class _Release(NamedTuple):
+    """The commodity's record of ESR's release list, unchanged, and its time as ESR printed it.
+
+    Attributes:
+        record: The record, its current market year and its last release, e.g. wheat white's,
+            ``market_year`` ``2027``.
+        printed: Its ``releaseTimeStamp`` exactly as ESR sent it, the text at the record's
+            place in the wrapper's ``printed``, e.g. ``"2026-10-22T08:30:42.67"``.
+    """
+
+    record: DataReleaseInfo
+    printed: str
+
+
+def _release_of(commodity_code: int, releases: api.ReleaseList) -> _Release:
+    """The commodity's first record of ESR's release list, with its text; else ``NotFoundError``.
 
     A commodity the packaged list names and the release list lacks is one upstream has
     dropped: ``get_exports`` and ``get_weekly_series`` refuse a market year from the current
     calendar year on, which they cannot tell released, after the read of the list, and say so
     (https://github.com/xippios/sdk-usda-esr/issues/84).
     """
-    record = next((r for r in releases if r.commodity_code == commodity_code), None)
-    if record is None:
+    places = range(len(releases.records))
+    place = next((p for p in places if releases.records[p].commodity_code == commodity_code), None)
+    if place is None:
         raise NotFoundError(
             f"ESR lists no market year for commodity {commodity_code}: GET "
             "/api/esr/datareleasedates (ESRData_GetDataReleaseInfo) answered without a record "
             f"for it, although the packaged commodities list names it. {_RELEASE_LIST_READ}",
             source=SOURCE,
         )
-    return record
+    return _Release(releases.records[place], releases.printed[place])
 
 
 async def _check_released(
     commodity_code: int, market_year: int, *, refused: Callable[[int], str]
-) -> bool:
+) -> _Release | None:
     """Refuse ``market_year`` past the commodity's current market year in ESR's release list.
 
     ESR answers a market year it has not released with ``[]``, as it answers a year without
@@ -588,13 +624,16 @@ async def _check_released(
             refused and what to ask for instead, e.g. ``lambda latest: f"... up to {latest}"``.
 
     Returns:
-        Whether the list was read, so that a refusal of the task after the exports says the
-        read too (``get_exports``' of a ``week_ending_date``).
+        The commodity's record of the list with its text, which names the release of its
+        current market year (``_release_meta``); ``None`` where the list was not read, so that
+        a refusal of the task after the exports says the read only where it was made
+        (``get_exports``' of a ``week_ending_date``).
     """
     if market_year < _calendar_year():
-        return False
+        return None
     releases = await api.get_data_release_info()
-    latest = _release_of(commodity_code, releases.payload.records).market_year
+    release = _release_of(commodity_code, releases.payload)
+    latest = release.record.market_year
     if market_year > latest:
         raise NotFoundError(
             f"ESR has not released market year {market_year} of commodity {commodity_code} "
@@ -604,7 +643,34 @@ async def _check_released(
             f"without exports, so {refused(latest)}.",
             source=SOURCE,
         )
-    return True
+    return release
+
+
+def _release_meta(release: _Release | None, market_year: int) -> tuple[str | None, datetime | None]:
+    """``meta.vintage`` and ``meta.published_at`` of an exports answer, or neither.
+
+    The release list states, for each commodity, its current market year and the time of the
+    last release of its export data, which can revise several market years. That time names
+    the release of the data answered for the current market year alone, the market year the
+    caller asks for or a series' ``end_year``, where the task has read the list anyway, so no
+    call sends a request more (https://github.com/xippios/sdk-usda-esr/issues/70, the
+    maintainer's decision of 2026-12-04; https://github.com/xippios/sdk-core/issues/474). An
+    earlier market year, and one before the calendar year whose call reads no list, name none,
+    since the time may be a revision of another year (conventions §4, ``vintage`` set only from
+    a release identifier that upstream states for the data answered). ``vintage`` is the
+    record's ``releaseTimeStamp`` as ESR printed it and ``published_at`` its parsed time, naive:
+    no page states the zone of ``releaseTimeStamp`` (``docs/upstream/OBSERVED.md``, "The zone of
+    ``releaseTimeStamp``"), so none is invented and the task sets ``published_at_naive``
+    (conventions §4; sdk-core ADR-0041, decision 2), as ``get_release_dates`` does.
+
+    Args:
+        release: What ``_check_released`` returned, ``None`` where it read no list.
+        market_year: The market year the call asks for, or the series' ``end_year``, e.g.
+            ``2027``.
+    """
+    if release is None or market_year != release.record.market_year:
+        return None, None
+    return release.printed, release.record.release_time_stamp
 
 
 def _years_note(years: range, fetched: list[tuple[int, Answer[list[CommodityData]]]]) -> str:
@@ -664,17 +730,17 @@ async def get_weekly_series_async(
 ) -> Result[list[CommodityData]]:
     """One destination's weekly US export sales of a commodity over market years, oldest first.
 
-    One request to ``ESRData_GetCountryData`` per market year from ``start_year`` to
-    ``end_year``, both included, at most 10 market years. When ``end_year`` is the current
-    calendar year or later, the release list comes first, one request more, and a range past
-    the commodity's current market year raises ``NotFoundError`` naming the latest released
-    one. One call sends at most 11 requests, 44 attempts with retries. The records are ordered
-    by ``week_ending_date`` and otherwise unchanged; a week that straddles two market years
-    comes once for each, the older year's row first. ``meta.notes`` names each market year with
-    its count of rows, in their order, and each passed over, one ESR holds no data for (1900).
-    Any other error stops the call and returns nothing. ``meta.vintage`` and
-    ``meta.published_at`` stay empty, since the records state no release:
-    ``get_release_dates`` gives it.
+    One ``ESRData_GetCountryData`` request per market year, ``start_year`` to ``end_year``
+    included, at most 10. When ``end_year`` is the current calendar year or later, the release
+    list comes first, one request more, and a range past the commodity's current market year
+    raises ``NotFoundError`` naming the latest released one. One call sends at most 11
+    requests, 44 attempts with retries. Records are ordered by ``week_ending_date``, otherwise
+    unchanged; a week in two market years comes once for each, the older year's row first.
+    ``meta.notes`` names each market year with its count of rows, in their order, and each
+    passed over, one ESR holds no data for (1900). Any other error stops the call and returns
+    nothing. Where ``end_year`` is the commodity's current market year, ``meta.vintage`` is its
+    release time as ESR prints it and ``meta.published_at`` that time without a zone;
+    otherwise both stay empty.
 
     Args:
         commodity_code: ESR commodity code, an integer, e.g. ``104`` (Wheat - White),
@@ -703,7 +769,7 @@ async def get_weekly_series_async(
         "start_year": start_year,
         "end_year": end_year,
     }
-    await _check_released(
+    release = await _check_released(
         commodity_code,
         end_year,
         refused=lambda latest: (
@@ -711,6 +777,7 @@ async def get_weekly_series_async(
             f"it; ask for market years up to {latest}"
         ),
     )
+    vintage, published_at = _release_meta(release, end_year)
     # ESR's empty 404 is no data for that market year, which adds no rows; any other error
     # stops the series, naming the market years fetched before it (sdk-core ADR-0054).
     years = range(start_year, end_year + 1)
@@ -729,6 +796,9 @@ async def get_weekly_series_async(
         # the oldest answer assembled; now where every year answered ESR's empty 404 (§4)
         retrieved_at=min(retrieved, default=datetime.now(UTC)),
         request=request,
+        vintage=vintage,
+        published_at=published_at,
+        published_at_naive=published_at is not None,
         notes=[_years_note(years, fetched)],
     )
     return Result(data=series, meta=meta)

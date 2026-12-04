@@ -101,14 +101,20 @@ the package does with it; `_client.classify` maps ESR's own answers once.
   never sent, since parameters are `int`.
 - api.data.gov's 403 for an invalid key is mapped by the gateway to `AuthError` naming the
   code and `DATA_GOV_API_KEY`.
-- `meta.vintage` and `meta.published_at` of `get_exports` and `get_weekly_series` stay
-  `None`: the exports records state no release, and `vintage` is set only from an
-  identifier that upstream states for the data answered, which a week computed from the
-  records is not (conventions §4; https://github.com/xippios/sdk-usda-esr/issues/67). Each
-  docstring says so and names `get_release_dates` for the release. `get_release_dates`'
+- The exports records state no release, and a week computed from them is none (conventions
+  §4; https://github.com/xippios/sdk-usda-esr/issues/67). The release list states each
+  commodity's current market year and the time of the last release of its export data, which
+  can revise several market years, so `get_exports` for the current market year and
+  `get_weekly_series` for a range ending in it set `meta.vintage` to the commodity's
+  `releaseTimeStamp` as upstream prints it and `meta.published_at` to its parsed time with
+  `meta.published_at_naive`, from the list that `tasks._check_released` reads anyway, with no
+  request more; every other market year leaves both `None` (`tasks._release_meta`;
+  https://github.com/xippios/sdk-usda-esr/issues/70, the maintainer's decision of
+  2026-12-04). Each docstring says so. `get_release_dates`'
   `meta.published_at` is the newest `releaseTimeStamp` as upstream gives it, naive,
-  with `meta.published_at_naive` set, since the snapshot states no zone and none is
-  invented; its `meta.vintage` is that record's `releaseTimeStamp` exactly as upstream
+  with `meta.published_at_naive` set, since no page states its zone and none is
+  invented (`docs/upstream/OBSERVED.md`, "The zone of `releaseTimeStamp`"); its
+  `meta.vintage` is that record's `releaseTimeStamp` exactly as upstream
   sent it (`"2026-10-22T08:30:42.67"`). `DataReleaseInfo` keeps the time as its one parsed
   field, a naive `datetime` with every digit upstream sends, and no text beside it
   (https://github.com/xippios/sdk-usda-esr/issues/60, part 3), so the wrapper
