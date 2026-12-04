@@ -148,7 +148,9 @@ class DataReleaseInfo(UpstreamModel):
     ``published_at_naive``, and its text as upstream sent it, which the wrapper reads from the
     decoded answer, as ``meta.vintage`` (sdk-core ADR-0041, decision 2); ``get_exports`` and
     ``get_weekly_series`` give the commodity's own the same way where they answer its current
-    market year (https://github.com/xippios/sdk-usda-esr/issues/70).
+    market year and the call reads the list, a market year from the calendar year on, so a
+    calendar-year commodity's current market year names none in January, until ESR releases a
+    week of the new year (https://github.com/xippios/sdk-usda-esr/issues/70).
 
     Attributes:
         commodity_code: ``commodityCode``, e.g. ``104`` (Wheat - White).

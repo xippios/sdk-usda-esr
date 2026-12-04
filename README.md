@@ -49,7 +49,7 @@ week = result.data[-1]
 week.week_ending_date, week.accumulated_exports, week.unit_id  # 2024-06-06, Decimal('16217'), 1
 result.meta.vintage, result.meta.published_at  # None, None: 2024 is no current market year
 result.meta.retrieved_at, result.meta.request
-current = get_exports(104, 2027, country_code=1220)  # wheat's current market year in late 2026
+current = get_exports(104, 2027, country_code=1220)  # current in late 2026: the list is read
 current.meta.vintage, current.meta.published_at_naive  # "2026-10-22T08:30:42.67", True
 
 releases = get_release_dates()  # one record per commodity

@@ -7,8 +7,10 @@ year as ``get_release_dates`` names it, and for wheat white to every country in 
 ``get_weekly_series`` for wheat white to Canada, market years 2023 to 2024, one call per market
 year, and no release-list call, since the range ends before the current calendar year, and over
 the current market year and the one before it, after the release list
-(https://github.com/xippios/sdk-usda-esr/issues/25). The current market year names its release
-in ``meta.vintage``, a past one none (https://github.com/xippios/sdk-usda-esr/issues/70).
+(https://github.com/xippios/sdk-usda-esr/issues/25). Wheat white's market year begins in June
+and is named by the year it ends in, so its current one never comes before the calendar year:
+its call reads the release list and names the release in ``meta.vintage``, and a past market
+year names none (https://github.com/xippios/sdk-usda-esr/issues/70).
 The field names of one answer of each of the seven operations, read back from the response
 cache, are compared with those its model reads, and a field that ESR adds fails the run, named
 without a value (https://github.com/xippios/sdk-usda-esr/issues/71). The four list tasks,
