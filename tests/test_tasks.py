@@ -278,8 +278,8 @@ def test_a_commodity_of_the_unit_number_without_exports_in_2025(
     replay_fixture: ReplayFixture,
 ) -> None:
     """Recorded 2026-12-04: cattle hides cut into croupons (1604), one of the three
-    commodities whose unit is NUMBER (4), answer ``[]`` to every country in market year 2025,
-    so no recording holds a quantity in that unit (``docs/upstream/OBSERVED.md``, "The
+    commodities whose unit is NUMBER (4), answer ``[]`` to every country in market year 2025;
+    the unit's records come from 1606 (``UNITS``; ``docs/upstream/OBSERVED.md``, "The
     quantities in each unit")."""
     route = replay_fixture(ALL, "hides_1604_2025")
     result = tasks.get_exports(1604, 2025)
@@ -294,12 +294,19 @@ UNITS = {
     UnitId.METRIC_TONS: ("beef_muscle_cuts_2025", 1701, 2025, 289, "Metric Tons"),
     UnitId.RUNNING_BALES: ("all_upland_cotton_2026", 1404, 2026, 277, "Running Bales"),
     UnitId.PIECES: ("hides_1601_2025", 1601, 2025, 281, "Pieces"),
+    UnitId.NUMBER: ("hides_1606_2025", 1606, 2025, 278, "NUMBER"),
     UnitId.POUNDS: ("hides_1605_2025", 1605, 2025, 71, "Pounds"),
 }
 """Each unit an every-country recording of 2026-12-04 holds: its case, commodity and market
-year, the records it keeps and the unit's packaged name. The recordings of 1404, 1601 and
-1701 keep the newest weeks of answers of 1,587, 1,007 and 3,600 records, and that of 1605 the
-whole answer; NUMBER (4) has none, since 1604 answered ``[]``."""
+year, the records it keeps and the unit's packaged name. The recordings of 1404, 1601, 1606
+and 1701 keep the newest weeks of answers of 1,587, 1,007, 829 and 3,600 records, and that of
+1605 the whole answer. NUMBER (4) comes from 1606, since 1604 answered ``[]``."""
+
+
+def test_the_recordings_hold_every_unit() -> None:
+    """Every member of ``UnitId``, the packaged units, has an exports recording whose records
+    come in it (https://github.com/xippios/sdk-usda-esr/issues/25)."""
+    assert set(UNITS) == set(UnitId)
 
 
 @pytest.mark.usefixtures("in_2026")

@@ -361,11 +361,12 @@ UNIT_RECORDINGS = [
     ("get_country_data", "wheat_white_canada_2027"),
     ("get_all_countries_data", "all_upland_cotton_2026"),
     ("get_all_countries_data", "hides_1601_2025"),
+    ("get_all_countries_data", "hides_1606_2025"),
     ("get_all_countries_data", "hides_1605_2025"),
     ("get_all_countries_data", "beef_muscle_cuts_2025"),
 ]
 """The exports recordings of 2026-12-04 that hold records, in metric tons, running bales,
-pieces, pounds and metric tons (https://github.com/xippios/sdk-usda-esr/issues/25)."""
+pieces, NUMBER, pounds and metric tons (https://github.com/xippios/sdk-usda-esr/issues/25)."""
 
 
 @pytest.mark.parametrize(("wrapper", "case"), UNIT_RECORDINGS)
