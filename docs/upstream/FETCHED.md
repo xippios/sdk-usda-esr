@@ -56,7 +56,11 @@ up on 2026-10-25, to serve the ESR query application's client-rendered shell; bo
 answer 404, and their rows record what is answered. The Export Sales Reporting program
 page, https://www.fas.usda.gov/programs/export-sales-reporting-program, answers 403
 Access Denied at the CDN edge to headless clients, a body that carries a per-request
-reference number.
+reference number. 7 CFR part 20, Export Sales Reporting Requirements, is kept byte for
+byte as the eCFR's versioner serves it in force on 2026-06-01,
+https://www.ecfr.gov/api/versioner/v1/full/2026-06-01/title-7.xml?part=20: the public
+page that states what exporters report each week, the week they report and when FAS
+publishes it, which the program page would state (sdk-core ADR-0028, decision 6).
 
 Fetched is the UTC time the run started, in ISO 8601 with an explicit Z, the same for
 every row. Bytes and sha256 are those of the body as fetched: a converted page's row
@@ -86,12 +90,13 @@ document has `basePath`; they agree in `swagger`, `info`, `schemes`, `paths` and
 
 | File | URL | Fetched | HTTP | Bytes | sha256 | ETag | Last-Modified | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| (no file) | https://apps.fas.usda.gov/opendatawebV2/ | 2026-11-25T06:06:16Z | 200 | 1510 | 767e0489cc5617ba9d82f0df0f5144f38669a4a3edb04d4948a4eed89e30e9de | `"28481243c47dd1:0"` | 2026-06-29T12:39:01Z | client-rendered shell, no documentation text; loads the bundle `main.6da18f8b4fa8a2baed40.js` | <!-- pragma: allowlist secret (an ETag, not a key) -->
-| openapi/portal-document.json | https://apps.fas.usda.gov/opendatawebV2/assets/swagger/swagger.json | 2026-11-25T06:06:16Z | 200 | 40937 | 1ea0231b523fe7590226030309cc1e8a9ee59436e78074f4d59eae5fb3dd1f1c | `"7932c8f74b3da1:0"` | 2024-05-31T16:03:22Z | excerpt of a shared document; Bytes and sha256 are the whole document's; ESR part: kept 7 `/api/esr/` paths; dropped 19 `/api/gats/`, 9 `/api/psd/` (out of scope here, own packages); kept 0 of 0 definitions | <!-- pragma: allowlist secret (an ETag, not a key) -->
-| (no file) | https://apps.fas.usda.gov/opendata/swagger/ui/index | 2026-11-25T06:06:16Z | 200 | 6615 | 6daff76a9fa7cbb571597b9a1a00480dc178b938ff360b218a76d432de1119a2 | - | - | client-rendered shell, no documentation text; Swagger UI that loads `https://apps.fas.usda.gov/OpenData/swagger/docs/v1` |
-| openapi/backend-docs-v1.json | https://apps.fas.usda.gov/OpenData/swagger/docs/v1 | 2026-11-25T06:06:16Z | 200 | 40895 | 14066421ec27305cf3bb1e95515fe6e732b4ad4cb62911f2af8f48e5a566aeff | - | - | excerpt of a shared document; Bytes and sha256 are the whole document's; ESR part: kept 7 `/api/esr/` paths; dropped 19 `/api/gats/`, 9 `/api/psd/` (out of scope here, own packages); kept 0 of 0 definitions |
-| (no file) | https://apps.fas.usda.gov/esrquery/ | 2026-11-25T06:06:16Z | 404 | 0 | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 | - | - | 404 Not Found with an empty body; when this snapshot was set up on 2026-10-25 this URL was expected to serve the ESR query application's client-rendered shell, and it does not |
-| (no file) | https://apps.fas.usda.gov/esrquery/esrq.aspx | 2026-11-25T06:06:16Z | 404 | 1903 | 44ca4dcef66e7893c8f0b2c63e9fd8310419a0e9256039af0eb9fa1d2b1b8a9d | - | - | 404 Not Found with a text/html body; when this snapshot was set up on 2026-10-25 this URL was expected to serve the ESR query application's client-rendered shell, and it does not |
+| (no file) | https://apps.fas.usda.gov/opendatawebV2/ | 2026-12-04T10:39:24Z | 200 | 1510 | 767e0489cc5617ba9d82f0df0f5144f38669a4a3edb04d4948a4eed89e30e9de | `"28481243c47dd1:0"` | 2026-06-29T12:39:01Z | client-rendered shell, no documentation text; loads the bundle `main.6da18f8b4fa8a2baed40.js` | <!-- pragma: allowlist secret (an ETag, not a key) -->
+| openapi/portal-document.json | https://apps.fas.usda.gov/opendatawebV2/assets/swagger/swagger.json | 2026-12-04T10:39:24Z | 200 | 40937 | 1ea0231b523fe7590226030309cc1e8a9ee59436e78074f4d59eae5fb3dd1f1c | `"7932c8f74b3da1:0"` | 2024-05-31T16:03:22Z | excerpt of a shared document; Bytes and sha256 are the whole document's; ESR part: kept 7 `/api/esr/` paths; dropped 19 `/api/gats/`, 9 `/api/psd/` (out of scope here, own packages); kept 0 of 0 definitions | <!-- pragma: allowlist secret (an ETag, not a key) -->
+| (no file) | https://apps.fas.usda.gov/opendata/swagger/ui/index | 2026-12-04T10:39:24Z | 200 | 6615 | 6daff76a9fa7cbb571597b9a1a00480dc178b938ff360b218a76d432de1119a2 | - | - | client-rendered shell, no documentation text; Swagger UI that loads `https://apps.fas.usda.gov/OpenData/swagger/docs/v1` |
+| openapi/backend-docs-v1.json | https://apps.fas.usda.gov/OpenData/swagger/docs/v1 | 2026-12-04T10:39:24Z | 200 | 40895 | 14066421ec27305cf3bb1e95515fe6e732b4ad4cb62911f2af8f48e5a566aeff | - | - | excerpt of a shared document; Bytes and sha256 are the whole document's; ESR part: kept 7 `/api/esr/` paths; dropped 19 `/api/gats/`, 9 `/api/psd/` (out of scope here, own packages); kept 0 of 0 definitions |
+| (no file) | https://apps.fas.usda.gov/esrquery/ | 2026-12-04T10:39:24Z | 404 | 0 | e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 | - | - | 404 Not Found with an empty body; when this snapshot was set up on 2026-10-25 this URL was expected to serve the ESR query application's client-rendered shell, and it does not |
+| (no file) | https://apps.fas.usda.gov/esrquery/esrq.aspx | 2026-12-04T10:39:24Z | 404 | 1903 | 44ca4dcef66e7893c8f0b2c63e9fd8310419a0e9256039af0eb9fa1d2b1b8a9d | - | - | 404 Not Found with a text/html body; when this snapshot was set up on 2026-10-25 this URL was expected to serve the ESR query application's client-rendered shell, and it does not |
+| pages/cfr-7-part-20.xml | https://www.ecfr.gov/api/versioner/v1/full/2026-06-01/title-7.xml?part=20 | 2026-12-04T10:39:24Z | 200 | 41929 | be74e4d6f6d085822a4cb58d715d61e97be4e2bf97eb20306d89a0f8f7f7a408 | - | - | 7 CFR part 20, Export Sales Reporting Requirements, in force on 2026-06-01, as the eCFR's versioner serves it, byte for byte |
 | OBSERVED.md | - | - | - | - | - | - | - | written by hand: what upstream does but never documents; not fetched or checked |
 
 ## Not fetched
