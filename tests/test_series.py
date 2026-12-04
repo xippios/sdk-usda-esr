@@ -536,19 +536,6 @@ def test_a_range_esr_lacks_entirely_is_an_empty_list(replay_fixture: ReplayFixtu
     assert both.meta.notes == ["Market years passed over, without data in ESR: 2023, 2024."]
 
 
-def test_get_exports_still_names_a_market_year_esr_lacks(replay_fixture: ReplayFixture) -> None:
-    """The single-year task keeps raising for ESR's empty 404; only the series skips it."""
-    route = replay_fixture(COUNTRY, "year_1900")
-    with pytest.raises(NoDataForYear) as info:
-        tasks.get_exports(WHEAT_WHITE, 1900, country_code=CANADA)
-    assert str(info.value) == (
-        "ESR has no data for commodity 104, country 1220, market year 1900: GET "
-        "/api/esr/exports/commodityCode/104/countryCode/1220/marketYear/1900 answered HTTP 404 "
-        "with an empty body."
-    )
-    assert route.call_count == 1
-
-
 def test_the_gateways_not_found_inside_the_range_stops_the_series(
     replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
 ) -> None:

@@ -69,6 +69,7 @@ POSITIONAL, KEYWORD = inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter
                 ("commodity_code", POSITIONAL),
                 ("market_year", POSITIONAL),
                 ("country_code", KEYWORD),
+                ("week_ending_date", KEYWORD),
             ],
         ),
         (
@@ -263,6 +264,7 @@ def test_valid_codes_without_exports_are_an_empty_result(
     route = replay_fixture(ALL, "rye_2024")
     result = tasks.get_exports(RYE, 2024)
     assert result.data == []
+    assert result.meta.notes == [], "no note: the note marks a market year ESR lacks (#88)"
     assert (result.meta.vintage, result.meta.published_at) == (None, None)
     assert result.meta.request == {"commodity_code": 501, "market_year": 2024}
     assert result.meta.names == {"commodity_code": {"501": "Rye"}}, (
@@ -549,36 +551,244 @@ def test_one_commodity_dropped_from_the_release_list(monkeypatch: pytest.MonkeyP
     assert hrw.market_year == 2027
 
 
-def test_a_market_year_esr_lacks_is_not_found(
+ONE_COUNTRY_1900 = "/api/esr/exports/commodityCode/104/countryCode/1220/marketYear/1900"
+EVERY_COUNTRY_1900 = "/api/esr/exports/commodityCode/104/allCountries/marketYear/1900"
+
+
+def no_data(country: str, path: str) -> str:
+    """The note of ``get_exports``' empty answer for ESR's empty 404 of market year 1900."""
+    return (
+        f"ESR has no data for commodity 104, {country}, market year 1900: GET {path} answered "
+        "HTTP 404 with an empty body, where a market year without exports answers HTTP 200 "
+        "with an empty list."
+    )
+
+
+@pytest.mark.parametrize(
+    ("wrapper", "country_code", "country", "path", "endpoint"),
+    [
+        (COUNTRY, CANADA, "country 1220", ONE_COUNTRY_1900, "ESRData_GetCountryData"),
+        (ALL, None, "every country", EVERY_COUNTRY_1900, "ESRData_GetAllCountriesData"),
+    ],
+    ids=["one_country", "every_country"],
+)
+def test_a_market_year_esr_lacks_answers_the_empty_list_with_a_note(
+    replay_fixture: Callable[[str, str], respx.Route],
+    wrapper: str,
+    country_code: int | None,
+    country: str,
+    path: str,
+    endpoint: str,
+) -> None:
+    """Recorded 2026-10-28: both forms answer market year 1900 with HTTP 404 and an empty body.
+    The list task answers the empty list with a note naming ESR's answer, where 0.4.0 raised
+    ``NoDataForYear``, so that a caller still tells it from a year without exports, whose empty
+    list comes without a note (https://github.com/xippios/sdk-usda-esr/issues/88, the
+    maintainer's decision of 2026-11-26; conventions §5, a list task answers no data with the
+    empty list)."""
+    route = replay_fixture(wrapper, "year_1900")
+    result = tasks.get_exports(WHEAT_WHITE, 1900, country_code=country_code)
+    assert result.data == []
+    assert result.meta.notes == [no_data(country, path)]
+    assert result.meta.source == "usda-esr"
+    assert result.meta.endpoint == endpoint
+    asked = {"commodity_code": 104, "market_year": 1900, "country_code": country_code}
+    assert result.meta.request == {name: value for name, value in asked.items() if value}, (
+        "country_code left None is left out (sdk-core ADR-0041, decision 3)"
+    )
+    assert (result.meta.vintage, result.meta.published_at) == (None, None)
+    assert result.meta.retrieved_at.tzinfo is not None
+    assert route.call_count == 1, "the one request, and no second"
+
+
+@pytest.mark.anyio
+async def test_a_market_year_esr_lacks_over_mcp(
     replay_fixture: Callable[[str, str], respx.Route],
 ) -> None:
+    """Recorded: the empty 404 of 1900 reaches an agent as an empty answer with its note, where
+    0.4.0 gave the tool's error (https://github.com/xippios/sdk-usda-esr/issues/88)."""
     route = replay_fixture(COUNTRY, "year_1900")
-    with pytest.raises(NoDataForYear) as info:
-        tasks.get_exports(WHEAT_WHITE, 1900, country_code=CANADA)
-    assert info.value.path == "/api/esr/exports/commodityCode/104/countryCode/1220/marketYear/1900"
-    assert info.value.source == "usda-esr", "raised again in the package's name"
-    assert str(info.value) == (
-        "ESR has no data for commodity 104, country 1220, market year 1900: GET "
-        "/api/esr/exports/commodityCode/104/countryCode/1220/marketYear/1900 answered HTTP 404 "
-        "with an empty body."
+    payload = await mcp_call(
+        server,
+        "usda_esr_get_exports",
+        {"commodity_code": 104, "market_year": 1900, "country_code": 1220},
     )
+    assert payload["data"] == []
+    assert payload["meta"]["notes"] == [no_data("country 1220", ONE_COUNTRY_1900)]
     assert route.call_count == 1
 
 
-def test_a_market_year_esr_lacks_is_not_found_for_every_country(
+NEWEST_WEEK, OLDEST_WEEK = date(2024, 8, 1), date(2023, 8, 3)
+"""The newest and the oldest week ending of cottonseed 2024 as recorded, both Thursdays: 11
+destinations in the newest week, 7 in the oldest, of the answer's 498 rows over 53 weeks."""
+
+
+def test_week_ending_date_keeps_one_week_of_every_destination(
     replay_fixture: Callable[[str, str], respx.Route],
 ) -> None:
-    """Recorded 2026-10-28: the every-country form answers 1900 with the same empty 404."""
-    route = replay_fixture(ALL, "year_1900")
-    with pytest.raises(NoDataForYear) as info:
-        tasks.get_exports(WHEAT_WHITE, 1900)
-    path = "/api/esr/exports/commodityCode/104/allCountries/marketYear/1900"
-    assert info.value.path == path
-    assert info.value.source == "usda-esr", "raised again in the package's name"
-    assert str(info.value) == (
-        f"ESR has no data for commodity 104, every country, market year 1900: GET {path} "
-        "answered HTTP 404 with an empty body."
+    """Recorded: cottonseed 2024 for every country, kept to the week the caller names after
+    the one request, since ESR takes no week (https://github.com/xippios/sdk-usda-esr/issues/36;
+    conventions §14, sentence 4, a caller sets what upstream documents). The rows are ESR's,
+    unchanged and in its order, and another week of the same answer is the cache's answer."""
+    route = replay_fixture(ALL, "cottonseed_2024")
+    result = tasks.get_exports(COTTONSEED, 2024, week_ending_date=NEWEST_WEEK)
+    assert sent_urls(route) == [f"{EXPORTS}/1201/allCountries/marketYear/2024"]
+    assert len(result.data) == 11
+    assert {r.week_ending_date for r in result.data} == {NEWEST_WEEK}
+    assert len({r.country_code for r in result.data}) == 11, "one row per destination"
+    everything = tasks.get_exports(COTTONSEED, 2024)
+    assert result.data == [r for r in everything.data if r.week_ending_date == NEWEST_WEEK]
+    assert result.meta.endpoint == "ESRData_GetAllCountriesData"
+    assert result.meta.request == {
+        "commodity_code": 1201,
+        "market_year": 2024,
+        "week_ending_date": NEWEST_WEEK,
+    }, "the filter applied after the request is recorded with what was sent"
+    assert len(result.meta.names["country_code"]) == 11, "the destinations of the rows kept"
+    assert result.meta.notes == []
+    older = tasks.get_exports(COTTONSEED, 2024, week_ending_date=OLDEST_WEEK)
+    assert len(older.data) == 7
+    assert {r.week_ending_date for r in older.data} == {OLDEST_WEEK}
+    assert route.call_count == 1, "the second and third calls are the cache's answers"
+
+
+def test_week_ending_date_keeps_one_week_of_one_destination(
+    replay_fixture: Callable[[str, str], respx.Route],
+) -> None:
+    """Recorded: wheat white to Canada 2024, one row per week; the newest, 2024-06-06."""
+    route = replay_fixture(COUNTRY, "wheat_white_canada_2024")
+    week = date(2024, 6, 6)
+    result = tasks.get_exports(WHEAT_WHITE, 2024, country_code=CANADA, week_ending_date=week)
+    (row,) = result.data
+    assert row.week_ending_date == week
+    assert row == tasks.get_exports(WHEAT_WHITE, 2024, country_code=CANADA).data[-1]
+    assert result.meta.request == {
+        "commodity_code": 104,
+        "market_year": 2024,
+        "country_code": 1220,
+        "week_ending_date": week,
+    }
+    assert route.call_count == 1
+
+
+WEEK_REFUSED = (
+    "week_ending_date 2024-07-31 ends no week of ESR's answer for commodity 1201, every "
+    "country, market year 2024; the week ending dates of the answer nearest to it: 2024-07-25, "
+    "2024-08-01. The exports were requested and no row is returned: pass one of those dates, "
+    "or omit week_ending_date for every week."
+)
+
+
+@pytest.mark.parametrize(
+    ("asked", "nearest"),
+    [
+        (date(2024, 7, 31), "2024-07-25, 2024-08-01"),
+        (date(2024, 8, 8), "2024-07-25, 2024-08-01"),
+        (date(2023, 7, 27), "2023-08-03, 2023-08-10"),
+    ],
+    ids=["a_wednesday", "after_the_last_week", "before_the_first_week"],
+)
+def test_a_date_that_ends_no_week_is_refused_naming_the_nearest(
+    replay_fixture: Callable[[str, str], respx.Route], asked: date, nearest: str
+) -> None:
+    """Recorded: cottonseed 2024. A date that ends no week of an answer with rows is refused
+    after the one request with ``InvalidRequestError``, naming the two week ending dates of
+    the answer nearest to it in date order and saying what was sent (conventions §5, a
+    refusal from the answer; https://github.com/xippios/sdk-usda-esr/issues/36). Where an
+    empty answer would read as a week without exports, the refusal tells the date apart."""
+    route = replay_fixture(ALL, "cottonseed_2024")
+    with pytest.raises(InvalidRequestError) as info:
+        tasks.get_exports(COTTONSEED, 2024, week_ending_date=asked)
+    assert str(info.value) == WEEK_REFUSED.replace("2024-07-31", asked.isoformat()).replace(
+        "2024-07-25, 2024-08-01", nearest
     )
+    assert info.value.source == "usda-esr"
+    assert route.call_count == 1
+
+
+def test_one_week_of_an_answer_without_rows_is_the_empty_list(
+    replay_fixture: Callable[[str, str], respx.Route],
+) -> None:
+    """Recorded: rye 2024's empty list and 1900's empty 404 hold no week to refuse a date
+    against, so each answers the empty list as it does without the date, 1900's with its
+    note (https://github.com/xippios/sdk-usda-esr/issues/36,
+    https://github.com/xippios/sdk-usda-esr/issues/88)."""
+    replay_fixture(ALL, "rye_2024")
+    replay_fixture(ALL, "year_1900")
+    rye = tasks.get_exports(RYE, 2024, week_ending_date=NEWEST_WEEK)
+    assert (rye.data, rye.meta.notes) == ([], [])
+    absent = tasks.get_exports(WHEAT_WHITE, 1900, week_ending_date=NEWEST_WEEK)
+    assert absent.data == []
+    assert absent.meta.notes == [no_data("every country", EVERY_COUNTRY_1900)]
+
+
+@pytest.mark.parametrize(
+    "week",
+    ["2024-08-01", datetime(2024, 8, 1), 20240801],
+    ids=["a_text", "a_datetime", "an_integer"],
+)
+def test_a_week_ending_date_that_is_no_date_is_refused_before_any_request(
+    respx_mock: respx.MockRouter, week: object
+) -> None:
+    """respx is active with no routes mounted, so any upstream call would fail loudly. A time
+    never equals ESR's dates, and a text would never match, so each is refused before the
+    request, as a market year that is no integer is (conventions §5)."""
+    with pytest.raises(InvalidRequestError) as info:
+        tasks.get_exports(COTTONSEED, 2024, week_ending_date=week)  # type: ignore[arg-type]
+    assert str(info.value) == (
+        f"week_ending_date must be a date without a time, such as 2024-08-01, got {week!r}. "
+        "Nothing was sent."
+    )
+    assert not respx_mock.calls
+
+
+@pytest.mark.anyio
+async def test_week_ending_date_over_mcp(
+    replay_fixture: Callable[[str, str], respx.Route],
+) -> None:
+    """Recorded: cottonseed 2024 over MCP, the date as JSON text; one week of every destination
+    fits the cap, and a date that ends no week is the tool's error. The argument's line under
+    ``Args:`` reaches the tool's input schema (conventions §8)."""
+    route = replay_fixture(ALL, "cottonseed_2024")
+    arguments: dict[str, int | str] = {"commodity_code": 1201, "market_year": 2024}
+    payload = await mcp_call(
+        server, "usda_esr_get_exports", {**arguments, "week_ending_date": "2024-08-01"}
+    )
+    assert len(payload["data"]) == 11
+    assert {row["week_ending_date"] for row in payload["data"]} == {"2024-08-01"}
+    assert "note" not in payload, "one week fits the cap"
+    assert payload["meta"]["request"]["week_ending_date"] == "2024-08-01"
+    refused = await mcp_call_text(
+        server, "usda_esr_get_exports", {**arguments, "week_ending_date": "2024-07-31"}
+    )
+    assert refused == f"error: InvalidRequestError: {WEEK_REFUSED}"
+    assert route.call_count == 1
+    tools = {tool.name: tool for tool in await server.list_tools()}
+    schema = tools["usda_esr_get_exports"].input_schema["properties"]["week_ending_date"]
+    assert "weekEndingDate" in schema["description"]
+
+
+def test_week_ending_date_over_http(replay_fixture: Callable[[str, str], respx.Route]) -> None:
+    """Recorded: cottonseed 2024 over HTTP, the date as a query parameter; a date that ends no
+    week is a 422 problem, as every ``InvalidRequestError`` is (conventions §5)."""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from xippios.usda.esr.http import router
+
+    route = replay_fixture(ALL, "cottonseed_2024")
+    app = FastAPI()
+    app.include_router(router)
+    client = TestClient(app)
+    params: dict[str, int | str] = {"commodity_code": 1201, "market_year": 2024}
+    kept = client.get("/usda-esr/get_exports", params={**params, "week_ending_date": "2024-08-01"})
+    assert kept.status_code == 200
+    assert len(kept.json()["data"]) == 11
+    refused = client.get(
+        "/usda-esr/get_exports", params={**params, "week_ending_date": "2024-07-31"}
+    )
+    assert refused.status_code == 422
+    assert refused.json()["title"] == "InvalidRequestError"
     assert route.call_count == 1
 
 
@@ -696,8 +906,9 @@ async def test_every_country_over_mcp_is_cut_to_its_newest_weeks_and_continues(
     assert payload["data"][-1]["week_ending_date"] == "2024-08-01", "the newest week kept"
     assert payload["note"] == (
         "showing rows 299 to 498 of 498 (cap: 200 rows or 65536 bytes); pass country_code, "
-        "e.g. 1220 (Canada), for one destination's weeks, up to 54 rows; one call sends at "
-        "most 2 requests, 8 attempts with retries; continue with offset=200"
+        "e.g. 1220 (Canada), for one destination's weeks, up to 54 rows, or "
+        "week_ending_date, e.g. 2024-08-01, for one week of every destination; one call "
+        "sends at most 2 requests, 8 attempts with retries; continue with offset=200"
     )
     older = await mcp_call(server, "usda_esr_get_exports", {**arguments, "offset": 200})
     assert older["note"].startswith("showing rows 99 to 298 of 498 ")
@@ -1050,15 +1261,24 @@ def test_an_unreleased_market_year_of_the_exports_over_http(
 @pytest.mark.anyio
 async def test_the_exports_tool_states_its_refusal_and_its_requests() -> None:
     """The description an agent reads, the task's docstring, says that an unreleased market
-    year is refused, where it said that an empty list may be one, and states the most that
-    one call sends, retries counted: the release list and the exports, each up to four
-    attempts (conventions §8; sdk-core ADR-0061, decision 8). The cap's note states it too."""
+    year is refused, where it said that an empty list may be one, that a market year ESR holds
+    no data for answers the empty list with a note, where it said that it raises, and states
+    the most that one call sends, retries counted: the release list and the exports, each up
+    to four attempts (conventions §8; sdk-core ADR-0061, decision 8;
+    https://github.com/xippios/sdk-usda-esr/issues/88). The cap's note states it too and names
+    both filters, ``country_code`` and ``week_ending_date``
+    (https://github.com/xippios/sdk-usda-esr/issues/36). The family's test holds the
+    description under 1,000 characters."""
     tools = {tool.name: tool for tool in await server.list_tools()}
     description = " ".join((tools["usda_esr_get_exports"].description or "").split())
     assert "has not released" in description
     assert "NotFoundError" in description
     assert "which it answers alike" not in description
+    assert "(1900) answers the empty list with a note" in description
+    assert "(1900) raises" not in description
     assert "at most 2 requests, 8 attempts with retries" in description
     note = tasks.MCP_CAPS["get_exports"].note
     assert note is not None
+    assert "pass country_code, " in note
+    assert ", or week_ending_date, e.g. 2024-08-01, " in note
     assert note.endswith("; one call sends at most 2 requests, 8 attempts with retries")
