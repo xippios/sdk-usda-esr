@@ -340,7 +340,7 @@ def test_the_latest_market_year_covers_the_release_list_and_the_next_year() -> N
 
 @pytest.mark.parametrize("year", [2024, 1999, 1900, 1000])
 def test_four_digit_market_years_pass(year: int) -> None:
-    """1900 passes: ESR answers it with HTTP 404, ``NoDataForYear``, which says so itself."""
+    """1900 passes: ESR answers it with HTTP 404, ``get_exports`` the empty list with a note."""
     assert validate_market_year(year) == year
 
 

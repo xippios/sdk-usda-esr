@@ -53,7 +53,13 @@ where ``get_market_year`` was a task of its own (https://github.com/xippios/sdk-
 a commodity the packaged list names and the release list lacks answers the empty list.
 
 A ranking and a selection of the newest week are no task of a source package (conventions
-§14): a caller reads those records from ``get_exports``. ``get_weekly_series``
+§14): a caller reads those records from ``get_exports``. The week a caller names is
+``get_exports``' argument ``week_ending_date``, upstream's ``weekEndingDate``, which keeps that
+week's records after the one request, since upstream takes no week, as ``commodity_code`` of
+``get_release_dates`` keeps one record (conventions §14, sentence 4;
+https://github.com/xippios/sdk-usda-esr/issues/36). A market year that ESR holds no data for,
+its empty 404, is the empty list with a note naming that answer, so that a caller tells it from
+a year without exports (https://github.com/xippios/sdk-usda-esr/issues/88). ``get_weekly_series``
 (https://github.com/xippios/sdk-usda-esr/pull/5) puts together and orders the records of the
 request ``get_exports`` makes for one country (sdk-core ADR-0028): no record is changed,
 nothing is derived, converted, filled or excluded, and nothing is compared with another source.
@@ -92,7 +98,7 @@ case-insensitive substring match on codes, as digits, on names and, for countrie
 """
 
 from collections.abc import Callable, Mapping
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from xippios.core import (
     Answer,
@@ -158,8 +164,9 @@ BULK_TASKS: frozenset[str] = frozenset()
 MCP_CAPS: Mapping[str, ResultCap] = {
     "get_exports": ResultCap(
         note=(
-            "pass country_code, e.g. 1220 (Canada), for one destination's weeks, up to 54 rows; "
-            "one call sends at most 2 requests, 8 attempts with retries"
+            "pass country_code, e.g. 1220 (Canada), for one destination's weeks, up to 54 rows, "
+            "or week_ending_date, e.g. 2024-08-01, for one week of every destination; one call "
+            "sends at most 2 requests, 8 attempts with retries"
         ),
         paged=True,
         keep="last",
@@ -195,16 +202,18 @@ MCP_CAPS: Mapping[str, ResultCap] = {
 with filters names them in its cap's note (§8; https://github.com/xippios/sdk-usda-esr/pull/3).
 Every country at once is one row per destination and week (cottonseed 2024: 498 rows for 11
 destinations), and ``country_code`` narrows it to one destination's weeks, up to 54 rows (wheat
-white to Canada 2024). Its cap is paged and keeps the last rows (sdk-core ADR-0047;
-https://github.com/xippios/sdk-usda-esr/issues/28): the answer runs oldest week first, so a cut
-answer shows the newest weeks, and the tool's ``offset`` continues to older ones, each
-continuation running the task again, which the cache answers within its lifetime, so a
-continuation costs upstream nothing (conventions §8; sdk-core ADR-0061, decision 9). The cache
-holds an answer under the client's ``cache_max_bytes``, 8 MiB, and one call fetches at most the
-211 packaged countries by 55 week endings at some 300 bytes a row, about 3.5 MB, so the cap
-stays paged (https://github.com/xippios/sdk-core/issues/608). Its note states the most that one
-call sends, the release list and the exports, each with core's four attempts (conventions §8;
-sdk-core ADR-0061, decision 8).
+white to Canada 2024), and ``week_ending_date`` to one week of every destination, one row each
+(cottonseed's newest week of 2024: 11), so the note names both filters
+(https://github.com/xippios/sdk-usda-esr/issues/36). Its cap is paged and keeps the last rows
+(sdk-core ADR-0047; https://github.com/xippios/sdk-usda-esr/issues/28): the answer runs oldest
+week first, so a cut answer shows the newest weeks, and the tool's ``offset`` continues to
+older ones, each continuation running the task again, which the cache answers within its
+lifetime, so a continuation costs upstream nothing (conventions §8; sdk-core ADR-0061, decision
+9). The cache holds an answer under the client's ``cache_max_bytes``, 8 MiB, and one call
+fetches at most the 211 packaged countries by 55 week endings at some 300 bytes a row, about
+3.5 MB, so the cap stays paged (https://github.com/xippios/sdk-core/issues/608). Its note
+states the most that one call sends, the release list and the exports, each with core's four
+attempts (conventions §8; sdk-core ADR-0061, decision 8).
 ``get_release_dates``, 44 rows, fits the default and keeps the family's bounds, but it has
 filters, so its entry carries a note naming ``since`` and ``commodity_code``, as
 ``list_commodities``' names ``search``.
@@ -268,26 +277,94 @@ def _newest(releases: list[DataReleaseInfo]) -> int | None:
     return max(places, key=lambda place: releases[place].release_time_stamp, default=None)
 
 
-def _absent(
-    exc: NoDataForYear, commodity_code: int, country: str, market_year: int
-) -> NoDataForYear:
-    """ESR's empty 404 again, naming what was asked for, in the source's name.
+def _no_data(exc: NoDataForYear, what: str) -> str:
+    """The note of the empty answer for ESR's empty 404, naming that answer and what was asked.
 
     Only ``NoDataForYear``, the shared package's class that the gateway returns on an exports
-    path, means "no data for this market year"; any other ``NotFoundError`` (the gateway's
-    ``NOT_FOUND``) is not caught and propagates as is.
+    path, means "no data for this market year", so ``get_exports`` answers the empty list with
+    this note and sends no second request, where 0.4.0 raised it
+    (https://github.com/xippios/sdk-usda-esr/issues/88, the maintainer's decision of
+    2026-11-26; conventions §5, a list task answers no data with the empty list), as
+    sdk-usda-psd's ``get_data`` does for PSD's same answer. Any other ``NotFoundError`` (the
+    gateway's ``NOT_FOUND``) is not caught and propagates as is. The note says what a year
+    without exports answers, so that a caller tells the two empty lists apart.
+
+    Args:
+        exc: The gateway's ``NoDataForYear``, whose ``path`` is the request it answered.
+        what: What was asked for, e.g. ``"commodity 104, country 1220, market year 1900"``.
     """
-    return NoDataForYear(
-        exc.path,
-        f"ESR has no data for commodity {commodity_code}, {country}, market year "
-        f"{market_year}: GET {exc.path} answered HTTP 404 with an empty body.",
-        source=exc.source,
+    return (
+        f"ESR has no data for {what}: GET {exc.path} answered HTTP 404 with an empty body, "
+        "where a market year without exports answers HTTP 200 with an empty list."
+    )
+
+
+def _check_week(week_ending_date: object) -> None:
+    """Refuse a ``week_ending_date`` that is no date before the request.
+
+    Neither a ``datetime`` nor a text ever equals a record's date, so either would cost the
+    request and keep no row; each is refused before it instead, saying that nothing was sent,
+    as a market year that is no integer is (conventions §5). Over MCP and HTTP the adapters
+    read the date's text, ``"2024-08-01"``, as a date before the task runs.
+
+    Raises:
+        InvalidRequestError: The value is not a ``date``, or is a ``datetime``.
+    """
+    if not isinstance(week_ending_date, date) or isinstance(week_ending_date, datetime):
+        raise InvalidRequestError(
+            "week_ending_date must be a date without a time, such as 2024-08-01, got "
+            f"{week_ending_date!r}. Nothing was sent.",
+            source=SOURCE,
+        )
+
+
+def _one_week(
+    records: list[CommodityData], week_ending_date: date, what: str, *, listed: bool
+) -> list[CommodityData]:
+    """The records of the week ending on ``week_ending_date``, in ESR's order, unchanged.
+
+    ESR takes no week, so the package keeps the week by equality after the one request
+    (https://github.com/xippios/sdk-usda-esr/issues/36; conventions §14, sentence 4, a caller
+    sets what upstream documents). An answer without records holds no week to compare with
+    and stays empty. A date that ends no week of an answer with records is refused after the
+    request, naming the answer's two week ending dates nearest to it in date order, since an
+    empty list would read as a week without exports; core's ``nearest`` matches integer codes,
+    so the package sorts the dates by their distance in days itself, the earlier of two equally
+    near first. The refusal says what the call sent: the exports, after the release list where
+    ``_check_released`` read it, as its own refusals say the read (conventions §5).
+
+    Args:
+        records: The exports answer, e.g. cottonseed 2024 for every country.
+        week_ending_date: The date the caller named, e.g. ``date(2024, 8, 1)``.
+        what: What was asked for, e.g. ``"commodity 1201, every country, market year 2024"``.
+        listed: Whether the call read the release list before the exports.
+
+    Raises:
+        InvalidRequestError: No record's ``week_ending_date`` is ``week_ending_date``, naming
+            the nearest week ending dates and what was sent.
+    """
+    kept = [record for record in records if record.week_ending_date == week_ending_date]
+    if kept or not records:
+        return kept
+    weeks = {record.week_ending_date for record in records}
+    near = sorted(weeks, key=lambda week: (abs((week - week_ending_date).days), week))[:2]
+    sent = "The release list was read, the exports were" if listed else "The exports were"
+    raise InvalidRequestError(
+        f"week_ending_date {week_ending_date.isoformat()} ends no week of ESR's answer for "
+        f"{what}; the week ending dates of the answer nearest to it: "
+        f"{', '.join(week.isoformat() for week in sorted(near))}. {sent} requested and no row "
+        "is returned: pass one of those dates, or omit week_ending_date for every week.",
+        source=SOURCE,
     )
 
 
 @names_codes(commodity_code=COMMODITIES, country_code=COUNTRIES)
 async def get_exports_async(
-    commodity_code: int, market_year: int, *, country_code: int | None = None
+    commodity_code: int,
+    market_year: int,
+    *,
+    country_code: int | None = None,
+    week_ending_date: date | None = None,
 ) -> Result[list[CommodityData]]:
     """US weekly export sales of one commodity in one market year, to one country or to all.
 
@@ -297,11 +374,11 @@ async def get_exports_async(
     request. From the current calendar year on, the release list is read first, and a market
     year ESR has not released raises ``NotFoundError`` naming the commodity's current one,
     since ESR answers it as a year without exports; an empty list means no exports. A market
-    year ESR holds no data for (1900) raises ``NotFoundError``. One call sends at most 2
-    requests, 8 attempts with retries. ``meta.vintage`` and ``meta.published_at`` stay empty,
-    since the records state no release: ``get_release_dates`` gives it. Every country at once
-    is one row per destination and week, over a thousand for some commodities; one country is
-    up to 54 rows.
+    year ESR holds no data for (1900) answers the empty list with a note. One call sends at
+    most 2 requests, 8 attempts with retries. ``meta.vintage`` and ``meta.published_at`` stay
+    empty, since the records state no release: ``get_release_dates`` gives it. Every country
+    at once is one row per destination and week, over a thousand for some commodities; one
+    country is up to 54 rows.
 
     Args:
         commodity_code: ESR commodity code, an integer, e.g. ``104`` (Wheat - White),
@@ -316,17 +393,28 @@ async def get_exports_async(
             (Canada), ``2010`` (Mexico), ``5880`` (Japan); ``9990`` (UNKNOWN) is a
             destination like any other. Omit it (``None``) for every country: one record per
             destination and week.
+        week_ending_date: Keep only the rows of the week ending on this date, ESR's
+            ``weekEndingDate``, e.g. ``2024-08-01`` (cottonseed 2024: 11 rows, one per
+            destination). Compared by equality after the one request, since ESR takes no
+            week; a date that ends no week of an answer with rows is refused after it, naming
+            the nearest week ending dates, and an answer without rows stays empty. Omit it
+            (``None``) for every week.
     """
     validate_commodity_code(commodity_code)
     validate_market_year(market_year)
     if country_code is not None:
         validate_country_code(country_code)
-    request: dict[str, int | None] = {
+    if week_ending_date is not None:
+        _check_week(week_ending_date)
+    request: dict[str, int | date | None] = {
         "commodity_code": commodity_code,
         "market_year": market_year,
         "country_code": country_code,
+        "week_ending_date": week_ending_date,
     }
-    await _check_released(
+    country = "every country" if country_code is None else f"country {country_code}"
+    what = f"commodity {commodity_code}, {country}, market year {market_year}"
+    listed = await _check_released(
         commodity_code,
         market_year,
         refused=lambda latest: (
@@ -342,12 +430,17 @@ async def get_exports_async(
             endpoint = "ESRData_GetCountryData"
             answer = await api.get_country_data(commodity_code, country_code, market_year)
     except NoDataForYear as exc:
-        country = "every country" if country_code is None else f"country {country_code}"
-        raise _absent(exc, commodity_code, country, market_year) from exc
+        absent = ResultMeta(
+            source=SOURCE, endpoint=endpoint, request=request, notes=[_no_data(exc, what)]
+        )
+        return Result(data=[], meta=absent)
+    records = answer.payload
+    if week_ending_date is not None:
+        records = _one_week(records, week_ending_date, what, listed=listed)
     meta = ResultMeta(
         source=SOURCE, endpoint=endpoint, retrieved_at=answer.retrieved_at, request=request
     )
-    return Result(data=answer.payload, meta=meta)
+    return Result(data=records, meta=meta)
 
 
 _SINCE_EXAMPLE = "2026-10-22T08:30:42.67"
@@ -472,7 +565,7 @@ def _release_of(commodity_code: int, releases: list[DataReleaseInfo]) -> DataRel
 
 async def _check_released(
     commodity_code: int, market_year: int, *, refused: Callable[[int], str]
-) -> None:
+) -> bool:
     """Refuse ``market_year`` past the commodity's current market year in ESR's release list.
 
     ESR answers a market year it has not released with ``[]``, as it answers a year without
@@ -489,9 +582,13 @@ async def _check_released(
         market_year: The latest market year the call asks for, e.g. ``2028``.
         refused: The end of the refusal from the latest released market year, what is
             refused and what to ask for instead, e.g. ``lambda latest: f"... up to {latest}"``.
+
+    Returns:
+        Whether the list was read, so that a refusal of the task after the exports says the
+        read too (``get_exports``' of a ``week_ending_date``).
     """
     if market_year < _calendar_year():
-        return
+        return False
     releases = await api.get_data_release_info()
     latest = _release_of(commodity_code, releases.payload.records).market_year
     if market_year > latest:
@@ -503,6 +600,7 @@ async def _check_released(
             f"without exports, so {refused(latest)}.",
             source=SOURCE,
         )
+    return True
 
 
 def _years_note(years: range, fetched: list[tuple[int, Answer[list[CommodityData]]]]) -> str:
