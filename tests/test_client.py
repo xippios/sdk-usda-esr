@@ -2,9 +2,10 @@
 
 Recorded answers come from ``tests/fixtures`` (2026-10-25; the every-country form's 1900,
 2026-10-28). Cases they do not cover say "NOT RECORDED", of three kinds conventions §10 name:
-api.data.gov's documented 429 (``OVER_RATE_LIMIT``, in the shape sdk-usda-psd recorded on
-2026-10-23, since recording it would spend the key's shared hourly quota); ESR's recorded empty
-404 at its own URL with its content type changed; and a 400 in no shape upstream sends. The
+api.data.gov's 429 (``OVER_RATE_LIMIT``), which sdk-usda-psd recorded on 2026-10-23 behind the
+same gateway, served on ESR's paths, since recording it here would spend the key's shared
+hourly quota; ESR's recorded empty 404 at its own URL with its content type changed; and a 400
+in no shape upstream sends. The
 gateway and its quota policy are the shared package's (``xippios.usda.fas``'s ``Gateway``,
 sdk-core ADR-0032, sdk-core ADR-0037), whose tests hold its answers, the key's codes, the
 policy's headers and window, a 429 classified on its own and core's retries of a 429; this
@@ -80,12 +81,13 @@ OVER_RATE_LIMIT = {
         "assistance: https://api.fas.usda.gov:443",
     }
 }
-"""NOT RECORDED: api.data.gov's 429 body, in the shape sdk-usda-psd recorded on 2026-10-23
-behind the same gateway (``OVER_RATE_LIMIT`` and a message ending in the gateway's URL;
-conventions §10, kind 2)."""
+"""NOT RECORDED here: the body of the 429 that sdk-usda-psd recorded on 2026-10-23 behind the
+same gateway, served in memory at an ESR path, since the gateway answers a spent quota alike on
+every path behind it (conventions §10, kind 3)."""
 QUOTA_SPENT = {"Retry-After": "3151", "x-ratelimit-limit": "1000", "x-ratelimit-remaining": "0"}
-"""NOT RECORDED: the 429's headers as sdk-usda-psd recorded them: ``Retry-After`` and the
-quota headers at zero (conventions §10, kind 2)."""
+"""NOT RECORDED here: three quota headers of sdk-usda-psd's recorded 429, ``retry-after``,
+``x-ratelimit-limit`` and ``x-ratelimit-remaining``, served with its body at an ESR path
+(conventions §10, kind 3)."""
 
 
 def test_the_client_is_wired_for_the_gateway() -> None:
@@ -336,12 +338,13 @@ def test_a_400_without_esrs_message_falls_through_to_core() -> None:
 @pytest.mark.anyio
 @pytest.mark.rate_limited
 async def test_the_policy_reads_a_429_through_core(respx_mock: respx.MockRouter) -> None:
-    """NOT RECORDED: the 429 through the package's client. ``Gateway.policy``'s ``observe``
-    marks the quota spent until its ``Retry-After``, ``classify`` raises after one request
-    (3151 s is beyond ``backoff_max``) with the snapshot's wait from now, and the next
+    """NOT RECORDED here: psd's recorded 429, its body and three quota headers, served in
+    memory on an ESR path behind the same gateway, which answers a spent quota alike on every
+    path behind it (conventions §10, kind 3), through the package's client. ``Gateway.policy``'s
+    ``observe`` marks the quota spent until its ``Retry-After``, ``classify`` raises after one
+    request (3151 s is beyond ``backoff_max``) with the snapshot's wait from now, and the next
     request is refused before it is sent, in the gateway's name. Marked ``rate_limited``:
     the refusal is the policy's pause, which the plugin turns off.
-    The 429 is composed from what the gateway documents (conventions §10, kind 2).
     """
     route = respx_mock.get(f"{BASE_URL}/api/esr/commodities").mock(
         return_value=httpx.Response(429, json=OVER_RATE_LIMIT, headers=QUOTA_SPENT)
