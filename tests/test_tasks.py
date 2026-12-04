@@ -580,12 +580,12 @@ def test_a_market_year_esr_lacks_answers_the_empty_list_with_a_note(
     path: str,
     endpoint: str,
 ) -> None:
-    """Recorded 2026-10-28: both forms answer market year 1900 with HTTP 404 and an empty body.
-    The list task answers the empty list with a note naming ESR's answer, where 0.4.0 raised
-    ``NoDataForYear``, so that a caller still tells it from a year without exports, whose empty
-    list comes without a note (https://github.com/xippios/sdk-usda-esr/issues/88, the
-    maintainer's decision of 2026-11-26; conventions §5, a list task answers no data with the
-    empty list)."""
+    """Recorded: both forms answer market year 1900 with HTTP 404 and an empty body, to one
+    country on 2026-10-25 and to every country on 2026-10-28. The list task answers the empty
+    list with a note naming ESR's answer, where 0.4.0 raised ``NoDataForYear``, so that a caller
+    still tells it from a year without exports, whose empty list comes without a note
+    (https://github.com/xippios/sdk-usda-esr/issues/88, the maintainer's decision of
+    2026-11-26; conventions §5, a list task answers no data with the empty list)."""
     route = replay_fixture(wrapper, "year_1900")
     result = tasks.get_exports(WHEAT_WHITE, 1900, country_code=country_code)
     assert result.data == []
