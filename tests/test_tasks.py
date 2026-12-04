@@ -291,16 +291,17 @@ def test_a_commodity_of_the_unit_number_without_exports_in_2025(
 
 
 UNITS = {
-    UnitId.METRIC_TONS: ("beef_muscle_cuts_2025", 1701, 2025, 289, "Metric Tons"),
-    UnitId.RUNNING_BALES: ("all_upland_cotton_2026", 1404, 2026, 277, "Running Bales"),
-    UnitId.PIECES: ("hides_1601_2025", 1601, 2025, 281, "Pieces"),
-    UnitId.NUMBER: ("hides_1606_2025", 1606, 2025, 278, "NUMBER"),
+    UnitId.METRIC_TONS: ("beef_muscle_cuts_2025", 1701, 2025, None, "Metric Tons"),
+    UnitId.RUNNING_BALES: ("all_upland_cotton_2026", 1404, 2026, None, "Running Bales"),
+    UnitId.PIECES: ("hides_1601_2025", 1601, 2025, None, "Pieces"),
+    UnitId.NUMBER: ("hides_1606_2025", 1606, 2025, None, "NUMBER"),
     UnitId.POUNDS: ("hides_1605_2025", 1605, 2025, 71, "Pounds"),
 }
 """Each unit an every-country recording of 2026-12-04 holds: its case, commodity and market
-year, the records it keeps and the unit's packaged name. The recordings of 1404, 1601, 1606
-and 1701 keep the newest weeks of answers of 1,587, 1,007, 829 and 3,600 records, and that of
-1605 the whole answer. NUMBER (4) comes from 1606, since 1604 answered ``[]``."""
+year, the records of a recording kept whole and the unit's packaged name. The recordings of
+1404, 1601, 1606 and 1701 are cut to their newest weeks, so a test asserts their shape and
+never their size (conventions §10); that of 1605 keeps its whole answer of 71 records. NUMBER
+(4) comes from 1606, since 1604 answered ``[]``."""
 
 
 def test_the_recordings_hold_every_unit() -> None:
@@ -316,17 +317,21 @@ def test_each_unit_recorded_comes_in_whole_numbers(
 ) -> None:
     """The eight quantities of every record come as whole numbers in each unit recorded, none
     null, and the model reads them as ``Decimal`` unchanged: a null or a fraction would change
-    the model, and none came (https://github.com/xippios/sdk-usda-esr/issues/25). Market year
-    2026 of All Upland Cotton reads the release list in 2026; its current market year there is
-    2027, so no release is named."""
-    case, commodity_code, market_year, kept, name = UNITS[unit]
+    the model, and none came (https://github.com/xippios/sdk-usda-esr/issues/25). A cut
+    recording is asserted by its shape, the commodity, the unit and the eight quantities of
+    each record, and the one kept whole by its count too (conventions §10). Market year 2026 of
+    All Upland Cotton reads the release list in 2026; its current market year there is 2027, so
+    no release is named."""
+    case, commodity_code, market_year, whole, name = UNITS[unit]
     if market_year == 2026:
         replay_fixture(RELEASES, "all")
     route = replay_fixture(ALL, case)
     result = tasks.get_exports(commodity_code, market_year)
     assert sent_urls(route) == [f"{EXPORTS}/{commodity_code}/allCountries/marketYear/{market_year}"]
-    assert len(result.data) == kept
-    assert {r.unit_id for r in result.data} == {unit}
+    assert result.data, "records in the unit"
+    if whole is not None:
+        assert len(result.data) == whole, "the whole answer"
+    assert {(r.commodity_code, r.unit_id) for r in result.data} == {(commodity_code, unit)}
     assert result.meta.names["unit_id"] == {str(unit.value): name}
     quantities = [
         value
@@ -334,7 +339,7 @@ def test_each_unit_recorded_comes_in_whole_numbers(
         for value in record.model_dump().values()
         if isinstance(value, Decimal)
     ]
-    assert len(quantities) == 8 * kept, "eight quantities in each record, none null"
+    assert len(quantities) == 8 * len(result.data), "eight quantities in each record, none null"
     assert all(value == value.to_integral_value() for value in quantities), "whole numbers"
     assert (result.meta.vintage, result.meta.published_at) == (None, None)
 
@@ -1325,6 +1330,30 @@ def test_one_country_in_the_current_market_year_names_its_release(
         date(2026, 11, 26),
     )
     assert result.meta.request == {"commodity_code": 104, "market_year": 2027, "country_code": 1220}
+    assert result.meta.vintage == RELEASED
+    assert result.meta.published_at == datetime(2026, 10, 22, 8, 30, 42, 670000)
+    assert result.meta.published_at_naive is True
+
+
+@pytest.mark.usefixtures("in_2026")
+def test_an_empty_404_in_the_current_market_year_names_its_release(
+    replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
+) -> None:
+    """ESR's empty 404 for wheat white's current market year, 2027, in 2026: the call has read
+    the release list, so its empty answer and its note carry the release as the rows would
+    (https://github.com/xippios/sdk-usda-esr/issues/70; conventions §4). NOT RECORDED there:
+    ``year_1900``'s recorded empty 404 of the every-country form is served at the 2027 path
+    (conventions §10, kind 3)."""
+    replay_fixture(RELEASES, "all")
+    path = f"{EXPORTS}/104/allCountries/marketYear/2027"
+    replay_fixture(ALL, "year_1900", url=path)
+    result = tasks.get_exports(WHEAT_WHITE, 2027)
+    assert [str(call.request.url) for call in respx_mock.calls] == [RELEASE_DATES, path]
+    assert result.data == []
+    assert len(result.meta.notes) == 1, "the note on ESR's empty 404"
+    assert result.meta.notes[0].startswith(
+        "ESR has no data for commodity 104, every country, market year 2027: GET "
+    )
     assert result.meta.vintage == RELEASED
     assert result.meta.published_at == datetime(2026, 10, 22, 8, 30, 42, 670000)
     assert result.meta.published_at_naive is True
