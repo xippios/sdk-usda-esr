@@ -20,12 +20,15 @@ no release of its own, and a week computed from the records is none (conventions
 https://github.com/xippios/sdk-usda-esr/issues/67). ESR's release list states, for each
 commodity, its current market year and the time of the last release of its export data, which
 can revise several market years, so that time names the release of the current market year
-alone: where ``get_exports`` asks for it, or ``get_weekly_series``' range ends in it, the task
-has read the list for its refusal of an unreleased year and sets ``meta.vintage`` to the
+alone, and only where the call reads the list, for a market year from the calendar year on:
+where ``get_exports`` asks for it, or ``get_weekly_series``' range ends in it, and the task has
+read the list for its refusal of an unreleased year, it sets ``meta.vintage`` to the
 commodity's ``releaseTimeStamp`` as upstream prints it and ``meta.published_at`` to its parsed
-time with ``meta.published_at_naive``, with no request more; for another market year both stay
-``None`` (``_release_meta``; https://github.com/xippios/sdk-usda-esr/issues/70, the maintainer's
-decision of 2026-12-04). ``get_release_dates`` is the way to learn when ESR released the data
+time with ``meta.published_at_naive``, with no request more. For another market year both stay
+``None``, and so they do for a calendar-year commodity's current market year in January, until
+ESR releases a week of the new year, since that call reads no list (``_release_meta``;
+https://github.com/xippios/sdk-usda-esr/issues/70, the maintainer's decision of 2026-12-04).
+``get_release_dates`` is the way to learn when ESR released the data
 (https://github.com/xippios/sdk-usda-esr/pull/7; sdk-core ADR-0041, decision 2). Its
 ``meta.published_at`` is the newest ``releaseTimeStamp`` as upstream gives it, naive, with
 ``meta.published_at_naive`` set: no page states a time zone for the field. The rule under which
@@ -86,9 +89,9 @@ answer, the empty list, and an unreleased year another (conventions §5;
 https://github.com/xippios/sdk-usda-esr/issues/21). The series' ``meta.endpoint`` is the
 operation the records come from, ``meta.request`` carries every parameter, ``meta.vintage``
 and ``meta.published_at`` name the release of its ``end_year`` where that is the current market
-year, as for ``get_exports``, and ``meta.notes`` names each market year answered with its count
-of rows, in the order of the rows, and each passed over, since no record states its market year
-(https://github.com/xippios/sdk-usda-esr/issues/23).
+year and the call reads the list, as for ``get_exports``, and ``meta.notes`` names each market
+year answered with its count of rows, in the order of the rows, and each passed over, since no
+record states its market year (https://github.com/xippios/sdk-usda-esr/issues/23).
 
 The ``list_*`` tasks answer from the four lists packaged under ``reference/`` and make no
 upstream call (https://github.com/xippios/sdk-usda-esr/pull/4). Core's ``PackagedList`` reads
