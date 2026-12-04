@@ -319,7 +319,7 @@ def _check_week(week_ending_date: object) -> None:
 
 
 def _one_week(
-    records: list[CommodityData], week_ending_date: date, what: str
+    records: list[CommodityData], week_ending_date: date, what: str, *, listed: bool
 ) -> list[CommodityData]:
     """The records of the week ending on ``week_ending_date``, in ESR's order, unchanged.
 
@@ -330,7 +330,14 @@ def _one_week(
     request, naming the answer's two week ending dates nearest to it in date order, since an
     empty list would read as a week without exports; core's ``nearest`` matches integer codes,
     so the package sorts the dates by their distance in days itself, the earlier of two equally
-    near first.
+    near first. The refusal says what the call sent: the exports, after the release list where
+    ``_check_released`` read it, as its own refusals say the read (conventions §5).
+
+    Args:
+        records: The exports answer, e.g. cottonseed 2024 for every country.
+        week_ending_date: The date the caller named, e.g. ``date(2024, 8, 1)``.
+        what: What was asked for, e.g. ``"commodity 1201, every country, market year 2024"``.
+        listed: Whether the call read the release list before the exports.
 
     Raises:
         InvalidRequestError: No record's ``week_ending_date`` is ``week_ending_date``, naming
@@ -341,12 +348,12 @@ def _one_week(
         return kept
     weeks = {record.week_ending_date for record in records}
     near = sorted(weeks, key=lambda week: (abs((week - week_ending_date).days), week))[:2]
+    sent = "The release list was read, the exports were" if listed else "The exports were"
     raise InvalidRequestError(
         f"week_ending_date {week_ending_date.isoformat()} ends no week of ESR's answer for "
         f"{what}; the week ending dates of the answer nearest to it: "
-        f"{', '.join(week.isoformat() for week in sorted(near))}. The exports were requested "
-        "and no row is returned: pass one of those dates, or omit week_ending_date for every "
-        "week.",
+        f"{', '.join(week.isoformat() for week in sorted(near))}. {sent} requested and no row "
+        "is returned: pass one of those dates, or omit week_ending_date for every week.",
         source=SOURCE,
     )
 
@@ -407,7 +414,7 @@ async def get_exports_async(
     }
     country = "every country" if country_code is None else f"country {country_code}"
     what = f"commodity {commodity_code}, {country}, market year {market_year}"
-    await _check_released(
+    listed = await _check_released(
         commodity_code,
         market_year,
         refused=lambda latest: (
@@ -429,7 +436,7 @@ async def get_exports_async(
         return Result(data=[], meta=absent)
     records = answer.payload
     if week_ending_date is not None:
-        records = _one_week(records, week_ending_date, what)
+        records = _one_week(records, week_ending_date, what, listed=listed)
     meta = ResultMeta(
         source=SOURCE, endpoint=endpoint, retrieved_at=answer.retrieved_at, request=request
     )
@@ -558,7 +565,7 @@ def _release_of(commodity_code: int, releases: list[DataReleaseInfo]) -> DataRel
 
 async def _check_released(
     commodity_code: int, market_year: int, *, refused: Callable[[int], str]
-) -> None:
+) -> bool:
     """Refuse ``market_year`` past the commodity's current market year in ESR's release list.
 
     ESR answers a market year it has not released with ``[]``, as it answers a year without
@@ -575,9 +582,13 @@ async def _check_released(
         market_year: The latest market year the call asks for, e.g. ``2028``.
         refused: The end of the refusal from the latest released market year, what is
             refused and what to ask for instead, e.g. ``lambda latest: f"... up to {latest}"``.
+
+    Returns:
+        Whether the list was read, so that a refusal of the task after the exports says the
+        read too (``get_exports``' of a ``week_ending_date``).
     """
     if market_year < _calendar_year():
-        return
+        return False
     releases = await api.get_data_release_info()
     latest = _release_of(commodity_code, releases.payload.records).market_year
     if market_year > latest:
@@ -589,6 +600,7 @@ async def _check_released(
             f"without exports, so {refused(latest)}.",
             source=SOURCE,
         )
+    return True
 
 
 def _years_note(years: range, fetched: list[tuple[int, Answer[list[CommodityData]]]]) -> str:

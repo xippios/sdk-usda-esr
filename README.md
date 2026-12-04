@@ -16,9 +16,11 @@ and refreshes before each release. ESR documents path parameters alone, `commodi
 beside JSON among the forms that each operation produces; the package asks for JSON, so XML
 is the one documented choice that a caller cannot make
 (https://github.com/xippios/sdk-usda-esr/issues/82). What the package adds is one destination's series over market
-years and filters that select records of the release list and of the packaged lists. It
-ranks no destination, selects no week for the caller and derives no figure from the
-records: a caller reads every record as ESR sends it from `get_exports`.
+years and filters that select records of an exports answer, of the release list and of the
+packaged lists: `week_ending_date` keeps the rows of the week that the caller names, since ESR
+takes no week. It ranks no destination, picks no week of its own accord, the newest say, and
+derives no figure from the records: a caller reads every record as ESR sends it from
+`get_exports`.
 
 ## Install
 
