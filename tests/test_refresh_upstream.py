@@ -78,13 +78,13 @@ def portal_answer() -> Response:
 
 
 def test_the_script_builds_on_the_kit_of_the_portal_for_esr() -> None:
-    """One ``Portal`` for ESR's prefix, whose hooks the snapshot takes, but ``note``, which
-    names the script's own pages first."""
+    """One ``Portal`` for ESR's prefix, whose hooks the snapshot takes, but ``note`` and
+    ``reduce``, which take the script's own pages first."""
     assert isinstance(script.PORTAL, Portal)
     assert (script.PORTAL.prefix, script.PORTAL.service) == ("/api/esr/", "ESR")
     snapshot = script.SNAPSHOT
     assert (snapshot.name, snapshot.slug) == ("USDA FAS Export Sales Reporting", "usda-esr")
-    assert snapshot.reduce == script.PORTAL.reduce
+    assert snapshot.reduce is script.reduce
     assert snapshot.linked == script.PORTAL.linked
     assert snapshot.sections == script.PORTAL.sections
     assert snapshot.note is script.note
@@ -113,13 +113,14 @@ def test_a_document_row_counts_the_paths_kept_and_dropped() -> None:
 
 def test_the_snapshot_declares_its_pages_in_order() -> None:
     """The kit's pages first, the portal's three, whose own tests hold them; then ESR's own:
-    the program page the CDN refuses, which goes to ``Not fetched``, and the two ESR query
-    URLs, recorded by their 404."""
+    the program page the CDN refuses, which goes to ``Not fetched``, the two ESR query URLs,
+    recorded by their 404, and 7 CFR part 20, kept as the eCFR serves it."""
     pages = script.SNAPSHOT.pages
     assert pages[:3] == script.PORTAL.pages
     assert [(page.url, page.file, page.status) for page in pages[3:]] == [
         (script.ESR_PROGRAM_URL, None, 403),
         *((url, None, 404) for url in script.ESRQUERY_URLS),
+        (script.CFR_PART_20_URL, "pages/cfr-7-part-20.xml", 200),
     ]
     assert portal_page() in pages[:3], "the kit's document page writes the committed part"
     refused = pages[3]
@@ -144,6 +145,32 @@ def test_an_esr_query_url_s_row_says_what_it_answered() -> None:
         )
 
 
+def cfr_page() -> Page:
+    pages: tuple[Page, ...] = script.SNAPSHOT.pages
+    (page,) = [page for page in pages if page.url == script.CFR_PART_20_URL]
+    return page
+
+
+def test_the_rule_is_kept_as_the_ecfr_serves_it() -> None:
+    """7 CFR part 20 is the public page that states what exporters report weekly, the week
+    they report and when FAS publishes, which the program page the CDN refuses would state
+    (sdk-core ADR-0028, decision 6). Its file is the body as served, byte for byte, its row's
+    note the page's own, and the kit's cut is left to the two documents.
+
+    The rule's text here is an input of the test, not an answer from USDA FAS.
+    """
+    page = cfr_page()
+    assert script.CFR_PART_20_URL == (
+        "https://www.ecfr.gov/api/versioner/v1/full/2026-06-01/title-7.xml?part=20"
+    )
+    body = b'<?xml version="1.0"?>\n<DIV5 N="20" TYPE="PART"><HEAD>PART 20</HEAD></DIV5>\n'
+    served = answer(page.url, 200, body, "application/xml; charset=utf-8")
+    assert script.SNAPSHOT.reduce(page, served) == body
+    assert script.note(Row(page, served, body, page.note)) == page.note
+    assert page.note.startswith("7 CFR part 20, Export Sales Reporting Requirements")
+    assert script.SNAPSHOT.reduce(portal_page(), portal_answer()) == PORTAL.read_bytes()
+
+
 def test_the_capture_is_the_kit_s_then_esr_s_own_paragraph() -> None:
     """How this is captured: the kit's four paragraphs, then ESR's own on the pages that
     answer 404 and the program page, which leaves the shells' bound to the kit's."""
@@ -153,6 +180,8 @@ def test_the_capture_is_the_kit_s_then_esr_s_own_paragraph() -> None:
     assert own.startswith("Pages that answer 404 get no file")
     assert "\n\n" not in own, "one paragraph of the script's own"
     assert "bytes" not in own, "the shells' bound is the kit's to state"
+    assert script.CFR_PART_20_URL in own
+    assert "sdk-core ADR-0028, decision 6" in own
 
 
 def test_fetched_md_says_when_and_where_the_portal_document_was_found() -> None:
