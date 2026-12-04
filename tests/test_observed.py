@@ -32,6 +32,10 @@ PROBE = re.compile(r"\bprobed\b|\bnot kept\b")
 gives agents, such as ``tasks.py``'s counts "as measured", tells no probe."""
 REFERENCE = re.compile(r"^\[[^\]\n]+\]: \S+\n?", re.MULTILINE)
 """A link reference definition, which renders as nothing and is no note's paragraph."""
+SNAPSHOT_PAGE = re.compile(r"`docs/upstream/(pages/[^`\s]+)`")
+"""A page of the snapshot that a note cites, by its file under ``docs/upstream/``."""
+PAGE = re.compile(rf"{SNAPSHOT_PAGE.pattern}|https://\S+")
+"""A page a note was observed on: a file of the snapshot, or a URL."""
 
 
 def text() -> str:
@@ -63,13 +67,17 @@ def operations() -> dict[str, re.Pattern[str]]:
 
 
 def test_every_note_ends_with_its_probe() -> None:
-    """An operation of the snapshot, and a recording or a request; the family check holds
-    the label and the date."""
+    """A probe of the API names an operation of the snapshot, and a recording or a request; a
+    note observed on pages, its last paragraph opening ``Observed:``, names the pages, a file
+    of the snapshot or a URL. The family check holds the label and the date."""
     known = operations()
     found = notes()
     assert found
     for heading, paragraphs in found.items():
         probe = paragraphs[-1]
+        if probe.startswith("Observed:"):
+            assert PAGE.search(probe), heading
+            continue
         named = OPERATION.findall(probe)
         assert named, heading
         assert set(named) <= set(known), heading
@@ -88,6 +96,22 @@ def test_every_probe_a_note_names_has_its_own_date() -> None:
         for sentence in re.split(r"(?<=\.) (?=[A-Z])", probe):
             if REQUEST.search(sentence):
                 assert DATE.search(sentence), f"{heading}: {sentence}"
+
+
+def test_a_page_a_note_cites_from_the_snapshot_is_a_file_of_fetched_md() -> None:
+    """What FAS states of its data, the quantities, the weekly release and its zone, is noted
+    from the pages that state it, and a page the snapshot keeps is cited by its file, which
+    ``FETCHED.md`` lists in a row of its own."""
+    fetched = (UPSTREAM / "FETCHED.md").read_text(encoding="utf-8")
+    files = {line.split("|")[1].strip() for line in fetched.splitlines() if line.startswith("| ")}
+    cited = {
+        page
+        for paragraphs in notes().values()
+        if paragraphs[-1].startswith("Observed:")
+        for page in SNAPSHOT_PAGE.findall(paragraphs[-1])
+    }
+    assert cited == {"pages/cfr-7-part-20.xml"}
+    assert cited <= files
 
 
 def test_a_probe_that_kept_no_answer_names_its_request() -> None:
