@@ -182,8 +182,13 @@ class CommodityData(UpstreamModel):
     1): every recorded value is a whole number, and a ``Decimal`` keeps any fraction
     upstream may send; the adapters serialise them as JSON numbers. The net sales can be
     negative (``currentMYNetSales`` down to -1615 in the cottonseed recording). Their names
-    and meanings are ESR's and are not explained by the snapshot; nothing is computed,
-    converted or re-based here.
+    are ESR's, and no page names them or says what each holds: 7 CFR part 20, the rule
+    under which exporters report, which the snapshot keeps, states what an exporter reports
+    each week for each marketing year and destination, from the new export sales made during
+    the week to the exports made against export sales and the outstanding balance, and that
+    an outstanding export sale is the quantity not yet exported under it, but it names none
+    of the eight fields (``docs/upstream/OBSERVED.md``, "The eight quantities"). Nothing is
+    computed, converted or re-based here.
 
     Attributes:
         commodity_code: ``commodityCode``, e.g. ``104`` (Wheat - White).
@@ -200,7 +205,9 @@ class CommodityData(UpstreamModel):
         next_my_net_sales: ``nextMYNetSales``, e.g. ``Decimal("0")``.
         unit_id: ``unitId``, the unit of the quantities, e.g. ``1`` (Metric Tons); plain
             ``int`` on purpose, named by ``enums.UnitId``.
-        week_ending_date: ``weekEndingDate``, the last day of the reporting week, e.g.
+        week_ending_date: ``weekEndingDate``, the last day of the reporting week, a
+            Thursday, as the rule's week of seven days ends on Thursday at midnight
+            (``docs/upstream/OBSERVED.md``, "The weekly release"), e.g.
             ``date(2023, 6, 1)``; upstream sends ``"2023-06-01T00:00:00"``, a midnight
             parsed to ``date`` as in ``DataReleaseInfo``.
     """

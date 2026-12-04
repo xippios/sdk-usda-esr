@@ -17,7 +17,10 @@ answer says so and names its request, with its date where the text that held the
 gave one. The notes moved here on 2026-11-20 from `CLAUDE.md` and the docstring of
 `params.EARLIEST_MARKET_YEAR`; no request was sent to write them. The notes on where ESR's
 data begins come from one run of `scripts/probe_first_years.py` on 2026-12-04, which kept its
-answers outside the repository.
+answers outside the repository. The notes on what FAS states of its data quote FAS's program
+page as the maintainer saved it in a browser on 2026-12-04, since it answers 403 to the
+snapshot script: the repository keeps no copy, and the notes name it by its URL, that date and
+its sha256 (the maintainer's decision of 2026-12-04).
 
 ## The answers' shapes
 
@@ -220,6 +223,92 @@ Probe: 2026-12-04, `ESRData_GetAllCountriesData`, the 8 requests of
 1981, 1983 and 1984, which kept no answer in the repository, the two around the first year
 `GET /api/esr/exports/commodityCode/1601/allCountries/marketYear/1985` and
 `GET /api/esr/exports/commodityCode/1601/allCountries/marketYear/1984`.
+
+## What FAS states of its data
+
+### The eight quantities
+
+No page that the snapshot keeps names the eight quantities of an export record or says what
+each holds, and no page of FAS's weekly export sales site answered a headless client. 7 CFR
+part 20, the rule under which exporters report, states what an exporter reports each week for
+each marketing year and destination (§ 20.6(a)(1)): the outstanding export sales of the
+previous report, the new export sales made during the week, the purchases from foreign
+sellers, the sales cancelled and the buy-back contracts made, the changes in destination and
+in marketing year, the exports made against export sales during the week, and the outstanding
+balance at the close of business. It defines the quantity of an outstanding export sale as
+the quantity not yet exported under an export sale (§ 20.4(h)), and has an exporter move what
+a sale has not exported by the end of its marketing year to the next marketing year on the
+first report after that year begins (§ 20.6(h)). FAS's program page lists the commodities
+whose sales exporters report each week and states that they report "any sales transaction
+entered into with a buyer outside the United States", and that a daily report gives "the
+quantity sold, the commodity type and class, the marketing year of the shipment, and the
+ultimate destination". Neither the rule nor the page names any of the eight fields, and which
+of these each field holds is stated by no page read. The page links "More About the Export
+Sales Reporting Program", which was not saved, and so not read.
+
+Observed: 2026-12-04, the rule as the snapshot of that day keeps it,
+`docs/upstream/pages/cfr-7-part-20.xml`, its §§ 20.4 and 20.6; FAS's program page,
+https://www.fas.usda.gov/programs/export-sales-reporting-program, as the maintainer saved it
+in a browser that day, sha256
+`04d3dd388b1023f94cf995353ae2e4d25efaa2488d47bc1c9f57b4eb26427848`, which the repository does
+not keep; and three pages of FAS's weekly export sales site, each requested once that day by
+`scripts/probe_pages.py`, which answered HTTP 404 with an empty body:
+https://apps.fas.usda.gov/export-sales/, https://apps.fas.usda.gov/export-sales/highlite.htm
+and https://apps.fas.usda.gov/EsrQuery/Definitions.htm.
+
+### The weekly release
+
+The rule has an exporter report each week the export sales made in the seven days ending the
+preceding Thursday at midnight, to be received by FAS no later than 11:59 p.m. eastern time on
+Monday, or on Tuesday where Friday or Monday is a national holiday (§ 20.6(k)(2)), and FAS
+compiles and publishes the weekly reports each week following the week of reporting (§ 20.7).
+It names no day or hour for the publication. FAS's program page names both: "The weekly
+reporting period runs Friday through Thursday and exporters must report no later than 11:59
+p.m. ET the following Monday. FAS publishes a weekly summary of export sales activity every
+Thursday at 8:30 a.m. ET, unless a change is announced. If the preceding Friday or Monday is a
+national holiday, the reporting deadline moves to Tuesday and the weekly summary is published
+Friday." Every record of the recordings and of the probe of where ESR's data begins ends its
+week on a Thursday, its `weekEndingDate`, from 1984-11-22 to 2025-01-02 in the probe's 26,743
+records. The release list of 2026-10-25 reads `2026-10-22T08:30:42.67` in each of its 44
+records' `releaseTimeStamp`, and 2026-10-22 is a Thursday. That the weekly summary and ESR's
+data are released together is stated by no page read.
+
+Observed: 2026-12-04, the rule as the snapshot of that day keeps it,
+`docs/upstream/pages/cfr-7-part-20.xml`, its §§ 20.6(k)(2) and 20.7; FAS's program page,
+https://www.fas.usda.gov/programs/export-sales-reporting-program, as the maintainer saved it
+in a browser that day, sha256
+`04d3dd388b1023f94cf995353ae2e4d25efaa2488d47bc1c9f57b4eb26427848`, which the repository does
+not keep; the three pages of FAS's weekly export sales site above, HTTP 404; the 40 answers of `scripts/probe_first_years.py` on
+that day, `GET /api/esr/exports/commodityCode/104/allCountries/marketYear/2024` the first, which
+kept no answer in the repository; and the recordings of 2026-10-25 and
+2026-10-28, `tests/fixtures/get_data_release_info/all.json`,
+`tests/fixtures/get_country_data/wheat_white_canada_2024.json`,
+`tests/fixtures/get_country_data/wheat_white_canada_2023.json`,
+`tests/fixtures/get_all_countries_data/cottonseed_2024.json` and
+`tests/fixtures/get_all_countries_data/wheat_white_2027.json`.
+
+### The zone of `releaseTimeStamp`
+
+No page that the snapshot keeps states the zone of `releaseTimeStamp`, and no page of FAS's
+weekly export sales site answered a headless client. The rule names eastern time for the
+exporters' deadlines, 11:59 p.m. on Monday for the weekly report and 5:00 p.m. for the
+monthly one (§ 20.6(k)(2)), for the daily reports' publication at 9 a.m. on the next business
+day (§ 20.7), and as E.s.t. for the daily reports' deadline (§ 20.11(a)). It names none for
+the weekly publication. FAS's program page names eastern time for the weekly publication,
+"every Thursday at 8:30 a.m. ET", and for the daily reports, due "By 3 p.m. ET on the business
+day following the transaction" and published "on the subsequent business day at 9 a.m. ET",
+but it names no field of ESR's API, `releaseTimeStamp` among them. The release list of
+2026-10-25 reads `2026-10-22T08:30:42.67` in `releaseTimeStamp`, 08:30 on a Thursday, the
+page's day and hour of the weekly publication if the stamp is read in eastern time. That the
+stamp is in eastern time rests on this match alone: no page read states it.
+
+Observed: 2026-12-04, the rule as the snapshot of that day keeps it,
+`docs/upstream/pages/cfr-7-part-20.xml`, its §§ 20.6(k)(2), 20.7 and 20.11(a); FAS's program
+page, https://www.fas.usda.gov/programs/export-sales-reporting-program, as the maintainer
+saved it in a browser that day, sha256
+`04d3dd388b1023f94cf995353ae2e4d25efaa2488d47bc1c9f57b4eb26427848`, which the repository does
+not keep; the three pages of FAS's weekly export sales site above, HTTP 404; and the
+recording of 2026-10-25, `tests/fixtures/get_data_release_info/all.json`.
 
 ## Refusals
 

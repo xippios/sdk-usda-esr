@@ -51,5 +51,7 @@ tests/
                    task takes or the README names, and each format besides JSON named
 docs/
   upstream/        also OBSERVED.md, the notes by hand on what ESR does but never documents,
-                   and openapi/, the ESR parts of the portal's and the backend's documents
+                   openapi/, the ESR parts of the portal's and the backend's documents, and
+                   pages/cfr-7-part-20.xml, the rule under which exporters report, as the
+                   eCFR serves it
 ```
