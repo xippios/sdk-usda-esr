@@ -54,7 +54,11 @@ the package does with it; `_client.classify` maps ESR's own answers once.
 - `allCountries` has no paging. Over MCP `get_exports` keeps the family's cap, 200 rows or 64
   KB, with a note of its own that names `country_code` (`tasks.MCP_CAPS`; conventions §8,
   sdk-core ADR-0038; https://github.com/xippios/sdk-usda-esr/pull/3), and the cap's note tells
-  agents to pass it: one destination is up to 54 rows. The cap is paged and keeps the newest
+  agents to pass it: one destination is up to 54 rows. ESR takes no week, so `get_exports`'
+  `week_ending_date`, named after `weekEndingDate`, keeps one week's rows after the one
+  request, compared by equality, and refuses a date that ends no week of an answer with rows,
+  naming the two nearest week ending dates; the cap's note names it beside `country_code`
+  (https://github.com/xippios/sdk-usda-esr/issues/36). The cap is paged and keeps the newest
   weeks: a continuation runs the task again, which core's cache answers. `get_weekly_series`
   makes one request per market year, at most 10 per call (`tasks.SERIES`, core's `Ceiling`) in
   Python, over HTTP and over MCP alike, and over MCP keeps the same cap, about three market
@@ -79,8 +83,11 @@ the package does with it; `_client.classify` maps ESR's own answers once.
   may have begun without a week released, as a calendar-year commodity's does in January.
 - ESR's empty 404 for a market year it holds no data for (1900) is mapped by the gateway to
   the shared package's `xippios.usda.fas.NoDataForYear`, a `NotFoundError` (only that answer
-  on an exports path, `_client.DATA_PATH`). `get_exports` raises it again, naming what was
-  asked for. `get_weekly_series` skips such a year inside its range, as sdk-usda-psd's
+  on an exports path, `_client.DATA_PATH`). `get_exports` answers it with the empty list and a
+  note in `meta.notes` that names ESR's answer and what was asked for, so that a caller tells
+  it from a year without exports, as sdk-usda-psd's `get_data` does
+  (https://github.com/xippios/sdk-usda-esr/issues/88, the maintainer's decision of
+  2026-11-26). `get_weekly_series` skips such a year inside its range, as sdk-usda-psd's
   `get_time_series` does, and a released year answering `[]` adds no rows
   (https://github.com/xippios/sdk-usda-esr/pull/10); its `meta.notes` names each market year
   answered with its count of rows, in the order of the rows, and each passed over, since no

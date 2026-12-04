@@ -62,17 +62,33 @@ package refuses it and names the closest codes. A market year is ESR's, named by
 it ends in and different per commodity (wheat 2024 is June 2023 to May 2024; corn and
 soybeans run September to August, cotton August to July). Leave out the country for every
 destination at once, one row per destination and week; the MCP server returns at most
-200 rows per call, so pass a country there. Quantities are `Decimal` in Python and JSON
+200 rows per call, so pass a country or a week there. Quantities are `Decimal` in Python and JSON
 numbers over MCP and HTTP, in the unit `unit_id` names (`enums.UnitId`). The arguments that
 identify a record come first, in the order of upstream's path, and every filter is passed by
-name: `country_code` of `get_exports`, `start_year` and `end_year` of `get_weekly_series`,
-`commodity_code` and `since` of `get_release_dates`, `region_id` and `search`.
+name: `country_code` and `week_ending_date` of `get_exports`, `start_year` and `end_year` of
+`get_weekly_series`, `commodity_code` and `since` of `get_release_dates`, `region_id` and
+`search`.
 
 ESR answers a market year it has not released with an empty list, as it answers a year
 without exports, so `get_exports` raises `NotFoundError` for a market year past the
 commodity's current one, naming it (`get_release_dates` names it too; wheat: 2027 in October
 2026). For a market year from the current calendar year on it reads the release list first,
-one request more: one call sends at most 2 requests. An empty list means no exports.
+one request more: one call sends at most 2 requests. An empty list means no exports. A market
+year ESR holds no data for, such as 1900, which ESR answers with HTTP 404 and an empty body,
+is the empty list with a note in `meta.notes` that names that answer.
+
+ESR takes no week, so `week_ending_date` keeps the rows of one week after the one request,
+compared by equality:
+
+```python
+from datetime import date
+
+week = get_exports(1201, 2024, week_ending_date=date(2024, 8, 1))  # cottonseed, every country
+len(week.data)  # 11: one row per destination of the week ending 2024-08-01
+```
+
+A date that ends no week of an answer with rows raises `InvalidRequestError` naming the two
+nearest week ending dates, 2024-07-25 and 2024-08-01 for 2024-07-31.
 
 `get_weekly_series` makes the request `get_exports` makes for one country once per market
 year from `start_year` to `end_year`, at most 10 market years per call, and only orders the
@@ -137,8 +153,8 @@ destination, and its note says to narrow `start_year` and `end_year`.
 
 | Upstream operation | Task function | MCP tool | Status |
 | --- | --- | --- | --- |
-| `ESRData_GetCountryData` (`exports/commodityCode/{commodityCode}/countryCode/{countryCode}/marketYear/{marketYear}`) | `get_exports(commodity_code, market_year, *, country_code)` | `usda_esr_get_exports` | alpha; a market year past the commodity's current one is refused |
-| `ESRData_GetAllCountriesData` (`exports/commodityCode/{commodityCode}/allCountries/marketYear/{marketYear}`) | `get_exports(commodity_code, market_year)` | `usda_esr_get_exports` | alpha |
+| `ESRData_GetCountryData` (`exports/commodityCode/{commodityCode}/countryCode/{countryCode}/marketYear/{marketYear}`) | `get_exports(commodity_code, market_year, *, country_code, week_ending_date=None)` | `usda_esr_get_exports` | alpha; a market year past the commodity's current one is refused; `week_ending_date` keeps one week |
+| `ESRData_GetAllCountriesData` (`exports/commodityCode/{commodityCode}/allCountries/marketYear/{marketYear}`) | `get_exports(commodity_code, market_year, *, week_ending_date=None)` | `usda_esr_get_exports` | alpha; `week_ending_date` keeps one week |
 | `ESRData_GetCountryData` | `get_weekly_series(commodity_code, country_code, *, start_year, end_year)` | `usda_esr_get_weekly_series` | alpha; a range of market years, one request per market year, at most 10; a range past the commodity's current market year is refused |
 | `ESRData_GetDataReleaseInfo` (`datareleasedates`) | `get_release_dates(*, commodity_code=None, since=None)` | `usda_esr_get_release_dates` | alpha; `since` keeps the commodities released after an earlier call's `meta.vintage`, `commodity_code` one commodity's record |
 | `ESRData_GetCommodities` (`commodities`) | `list_commodities(*, search=None)` | `usda_esr_list_commodities` | packaged; `list_*` task |
