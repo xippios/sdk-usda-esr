@@ -15,9 +15,12 @@ and refreshes before each release. ESR documents path parameters alone, `commodi
 `countryCode` and `marketYear`, and the tasks take every one. The documentation lists XML
 beside JSON among the forms that each operation produces; the package asks for JSON, so XML
 is the one documented choice that a caller cannot make
-(https://github.com/xippios/sdk-usda-esr/issues/82). What the package adds is one destination's series over market
-years and filters that select records of an exports answer, of the release list and of the
-packaged lists: `week_ending_date` keeps the rows of the week that the caller names, since ESR
+(https://github.com/xippios/sdk-usda-esr/issues/82). It is not offered, since it carries the
+records of the JSON answer, which the package reads already: the maintainer's decision of
+2026-12-04 (https://github.com/xippios/sdk-usda-esr/issues/82#issuecomment-7407569125). What
+the package adds is one destination's series over market years and filters that select
+records of an exports answer, of the release list and of the packaged lists:
+`week_ending_date` keeps the rows of the week that the caller names, since ESR
 takes no week. It ranks no destination, picks no week of its own accord, the newest say, and
 derives no figure from the records: a caller reads every record as ESR sends it from
 `get_exports`.
