@@ -113,7 +113,12 @@ the package does with it; `_client.classify` maps ESR's own answers once.
   `meta.published_at_naive`, from the list that `tasks._check_released` reads anyway, with no
   request more; every other market year leaves both `None` (`tasks._release_meta`;
   https://github.com/xippios/sdk-usda-esr/issues/70, the maintainer's decision of
-  2026-12-04). Each docstring says so. `get_release_dates`'
+  2026-12-04). So the release is named only where the call reads the list, a market year from
+  the calendar year on: in January, until ESR releases a week of the new year, a
+  calendar-year commodity's current market year is the year before, and its answer names
+  none; each docstring says so. The list and the exports are two reads, each kept by core's
+  cache for 300 s on its own path, so an answer read across a release can name the release
+  before or after the one its rows come from (`tasks._release_meta`). `get_release_dates`'
   `meta.published_at` is the newest `releaseTimeStamp` as upstream gives it, naive,
   with `meta.published_at_naive` set, since no page states its zone and none is
   invented (`docs/upstream/OBSERVED.md`, "The zone of `releaseTimeStamp`"); its

@@ -390,10 +390,10 @@ async def get_exports_async(
     year ESR has not released raises ``NotFoundError`` naming the commodity's current one,
     since ESR answers it as a year without exports; an empty list means no exports. A market
     year ESR holds no data for (1900) answers the empty list with a note. One call sends at
-    most 2 requests, 8 attempts with retries. In the commodity's current market year,
-    ``meta.vintage`` is its release time as ESR prints it and ``meta.published_at`` that time
-    without a zone; in another, both stay empty. Every country at once can be over a thousand
-    rows; one country is up to 54.
+    most 2 requests, 8 attempts with retries. Where the list is read and names ``market_year``
+    as current, ``meta.vintage`` is its release time as ESR prints it and ``meta.published_at``
+    that time without a zone; otherwise both stay empty. Every country can be over 1,000 rows;
+    one country up to 54.
 
     Args:
         commodity_code: ESR commodity code, an integer, e.g. ``104`` (Wheat - White),
@@ -658,13 +658,21 @@ def _release_meta(release: _Release | None, market_year: int) -> tuple[str | Non
     caller asks for or a series' ``end_year``, where the task has read the list anyway, so no
     call sends a request more (https://github.com/xippios/sdk-usda-esr/issues/70, the
     maintainer's decision of 2026-12-04; https://github.com/xippios/sdk-core/issues/474). An
-    earlier market year, and one before the calendar year whose call reads no list, name none,
-    since the time may be a revision of another year (conventions §4, ``vintage`` set only from
-    a release identifier that upstream states for the data answered). ``vintage`` is the
-    record's ``releaseTimeStamp`` as ESR printed it and ``published_at`` its parsed time, naive:
-    no page states the zone of ``releaseTimeStamp`` (``docs/upstream/OBSERVED.md``, "The zone of
-    ``releaseTimeStamp``"), so none is invented and the task sets ``published_at_naive``
-    (conventions §4; sdk-core ADR-0041, decision 2), as ``get_release_dates`` does.
+    earlier market year names none, since the time may be a revision of another year
+    (conventions §4, ``vintage`` set only from a release identifier that upstream states for
+    the data answered). Neither does a market year before the calendar year, whose call reads
+    no list: in January, until ESR releases a week of the new year, a calendar-year
+    commodity's current market year is the year before and names no release.
+
+    The list and the exports are two reads, each kept by core's cache for 300 s on its own
+    path, so an answer read across a release can name the release before or after the one its
+    rows come from; ``meta.retrieved_at`` is the rows'.
+
+    ``vintage`` is the record's ``releaseTimeStamp`` as ESR printed it and ``published_at`` its
+    parsed time, naive: no page states the zone of ``releaseTimeStamp``
+    (``docs/upstream/OBSERVED.md``, "The zone of ``releaseTimeStamp``"), so none is invented and
+    the task sets ``published_at_naive`` (conventions §4; sdk-core ADR-0041, decision 2), as
+    ``get_release_dates`` does.
 
     Args:
         release: What ``_check_released`` returned, ``None`` where it read no list.
@@ -741,7 +749,7 @@ async def get_weekly_series_async(
     unchanged; a week in two market years comes once for each, the older year's row first.
     ``meta.notes`` names each market year with its count of rows, in their order, and each
     passed over, one ESR holds no data for (1900). Any other error stops the call and returns
-    nothing. Where ``end_year`` is the commodity's current market year, ``meta.vintage`` is its
+    nothing. Where the list is read and names ``end_year`` as current, ``meta.vintage`` is its
     release time as ESR prints it and ``meta.published_at`` that time without a zone;
     otherwise both stay empty.
 
