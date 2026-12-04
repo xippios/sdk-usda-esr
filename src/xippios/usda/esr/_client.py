@@ -12,8 +12,10 @@ package's, ``xippios.usda.fas``'s ``Gateway``
 (sdk-core ADR-0032, decision 5; sdk-core ADR-0065, decision 1): ``gateway.auth`` sends the key
 from ``DATA_GOV_API_KEY`` in the ``X-Api-Key`` header; ``Gateway.policy``, the one
 ``QuotaPolicy`` per process for that key, keeps api.data.gov's hourly quota from every answer
-from the wire and never fires a request into a spent one, refusing it without sending, a
-refusal that speaks for ``api.data.gov`` (sdk-core ADR-0033, sdk-core ADR-0037); and
+from the wire and never fires a request into a spent one: it waits the quota out inside the
+call when that takes at most 30 s, core's longest wait inside a call, and otherwise refuses
+the request without sending it, a refusal that speaks for ``api.data.gov`` (sdk-core
+ADR-0033, sdk-core ADR-0037); and
 ``gateway.classify`` maps the gateway's ``API_KEY_*`` answers to ``AuthError``, its 429 to
 ``RateLimitError`` (its ``Retry-After`` read by the gateway), its ``NOT_FOUND`` to
 ``NotFoundError`` and, since ``Gateway(SOURCE, data_path=DATA_PATH)`` names the exports

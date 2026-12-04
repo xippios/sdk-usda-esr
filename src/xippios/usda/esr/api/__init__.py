@@ -2,8 +2,11 @@
 
 Layer 1 of sdk-core ADR-0001: one module per upstream operation, named after it. A wrapper
 takes the parameters as upstream names them (snake_cased), calls
-``xippios.usda.esr._client.client`` and returns models from ``models.py`` that
-mirror the payload. No composition and no defaults beyond upstream's own. The reference
+``xippios.usda.esr._client.client`` and returns core's ``Answer``: its ``payload`` holds the
+models from ``models.py`` that mirror upstream's answer, the release list's beside each
+release time as upstream sent it (``ReleaseList``), and its ``retrieved_at`` the time of the
+answer (https://github.com/xippios/sdk-core/issues/479). No composition and no defaults
+beyond upstream's own. The reference
 is the snapshot in ``docs/upstream/``; modules and functions carry the snapshot's
 ``operationId`` in snake case without the ``ESRData_`` prefix every operation of the API
 shares (conventions §2), e.g. ``ESRData_GetCommodities`` is ``get_commodities`` in
