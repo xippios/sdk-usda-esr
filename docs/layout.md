@@ -27,12 +27,14 @@ scripts/
   probe_first_years.py  one run of at most 40 requests with the key, each sent once through
                    the package's client: market year 2024 of the every-country form for one
                    commodity of each month in which market years start, then a bisection of
-                   the years down to 1900; it keeps every answer, records no fixture and prints
-                   each group's first year with records and last year without
+                   the years down to 1900; it keeps every answer but a redirect's, at which it
+                   stops, records no fixture and prints each group's first year with records
+                   and last year without
   probe_pages.py   one run of 4 requests without a key, each sent once: the text of 7 CFR part
-                   20 and three pages of FAS's weekly export sales site; it keeps every page,
-                   writes nothing under docs/upstream/ and prints the sentences that name a
-                   quantity, a release day or a time zone
+                   20 and three pages of FAS's weekly export sales site; it keeps every
+                   answer but a redirect's, which its line names, writes nothing under
+                   docs/upstream/ and prints the sentences that name a quantity, a release
+                   day or a time zone
 tests/
   test_lists.py    the list tasks answer the recorded lists from the package, without a call
   test_series.py   the weekly series replays the recorded exports answers: order only

@@ -12,8 +12,9 @@ That is ``LIMIT``, 4 requests without a key, to two hosts, www.ecfr.gov and apps
 Each is sent by core's ``send_once`` through a client of this package's name that holds no key,
 paced one request every two seconds, as the snapshot's capture paces its pages: once, never
 retried, and no redirect followed (sdk-core ADR-0066, decision 3). So a run makes at most 4
-attempts. A page answered with an error or a redirect is kept as that answer, and the run goes
-on to the next page, since one page's answer says nothing of another's.
+attempts. A page answered with an error is kept as that answer. A redirect is not kept:
+``send_once`` refuses it after the request, and the page's line names its status. Either way
+the run goes on to the next page, since one page's answer says nothing of another's.
 
 The run records no fixture and writes nothing under ``docs/upstream/``. ``--keep DIR`` runs it
 once: each answer is written to DIR as it arrives, under the page's name, with its line in

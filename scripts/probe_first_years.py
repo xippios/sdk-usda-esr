@@ -1,11 +1,13 @@
 """Find the first market year with records for each group of commodities that share a market year.
 
-No page of the snapshot says where ESR's data begins, and ``docs/upstream/OBSERVED.md`` holds
-three years of one destination (https://github.com/xippios/sdk-usda-esr/issues/22). ESR's
-commodities start their market years in five months, as ``marketYearStart`` in the release list
-reads: June, August, September, October and January. One run reads one commodity of each,
-``GROUPS``: Wheat - White (104), All Upland Cotton (1404), Corn (401), Soybean cake & meal (901)
-and Cattle Hides - Whole - Excluding Wet Blues (1601).
+No page of the snapshot says where ESR's data begins
+(https://github.com/xippios/sdk-usda-esr/issues/22). Before the run of 2026-12-04,
+``docs/upstream/OBSERVED.md`` held three years of one destination, and its notes under "Where
+ESR's data begins" come from that run. ESR's commodities start their market years in five
+months, as ``marketYearStart`` in the release list reads: June, August, September, October and
+January. One run reads one commodity of each, ``GROUPS``: Wheat - White (104), All Upland
+Cotton (1404), Corn (401), Soybean cake & meal (901) and Cattle Hides - Whole - Excluding Wet
+Blues (1601).
 
 For each it asks the every-country form, ``ESRData_GetAllCountriesData``, first for market year
 2024 (``HIGH``). Where that holds records, it bisects the years between 1900 (``LOW``) and 2024.
@@ -26,8 +28,9 @@ its pace of one request a second and the gateway's quota policy, and is sent by 
 The run records no fixture. ``--keep DIR`` runs it once: each answer is written to DIR as it
 arrives, as ``<code>_<year>.json``, with its line in ``manifest.tsv``: the code, the year, the
 path, the status, the content type, the bytes, the sha256, the records and the UTC time it came.
-The run stops at the first answer that is neither records, ``[]`` nor the empty 404, and at the
-limit, and is not sent again: a folder that holds a manifest is refused. Run from the
+A redirect is not kept: ``send_once`` refuses it after the request, and the run stops naming
+it. The run stops at the first answer that is neither records, ``[]`` nor the empty 404, and at
+the limit, and is not sent again: a folder that holds a manifest is refused. Run from the
 repository root, with the key in the environment::
 
     uv run python scripts/probe_first_years.py --keep .local/probe-first-years

@@ -138,12 +138,13 @@ Probe: 2026-10-28, `ESRData_GetCountryData`; the request
 `GET /api/esr/exports/commodityCode/104/countryCode/1220/marketYear/2028`, one keyed call,
 kept no answer.
 
-### An empty list for one destination in a year with records
+### An empty list for one destination in a year after records begin
 
 Market years 1998 and 1999 of wheat white to Canada answered HTTP 200 with `[]`, as a pair
 without exports does, where market year 1900 answers HTTP 404 (below). Wheat white's
-every-country form holds records from market year 1985 on (below), so an empty list for one
-destination tells no more than that it had none.
+every-country form holds records in market year 1985, the first, and in 1993 and 2024, the
+later years read, and the probe below takes the years between to hold records too, so an
+empty list for one destination tells no more than that it had none.
 
 Probe: 2026-10-25, `ESRData_GetCountryData`; the requests
 `GET /api/esr/exports/commodityCode/104/countryCode/1220/marketYear/1998` and

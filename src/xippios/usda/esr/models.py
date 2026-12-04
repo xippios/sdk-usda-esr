@@ -182,7 +182,7 @@ class CommodityData(UpstreamModel):
     1): every recorded value is a whole number, and a ``Decimal`` keeps any fraction
     upstream may send; the adapters serialise them as JSON numbers. The net sales can be
     negative (``currentMYNetSales`` down to -1615 in the cottonseed recording). Their names
-    are ESR's, and no page names them or says what each holds: 7 CFR part 20, the rule
+    are ESR's, and no page read names them or says what each holds: 7 CFR part 20, the rule
     under which exporters report, which the snapshot keeps, states what an exporter reports
     each week for each marketing year and destination, from the new export sales made during
     the week to the exports made against export sales and the outstanding balance, and that
