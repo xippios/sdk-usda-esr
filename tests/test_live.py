@@ -9,35 +9,47 @@ year, and no release-list call, since the range ends before the current calendar
 the current market year and the one before it, after the release list
 (https://github.com/xippios/sdk-usda-esr/issues/25). The current market year names its release
 in ``meta.vintage``, a past one none (https://github.com/xippios/sdk-usda-esr/issues/70).
-The four list tasks, ``list_commodities``, ``list_countries``, ``list_regions`` and
-``list_units_of_measure``, answer from the packaged lists and send no request, so no live test
-calls them: their data is held against upstream by core's nightly comparison of the packaged
-lists, which fetches each list of ``LIVE_LISTS`` through its wrapper, one keyed call each
-(sdk-core ADR-0055), the signal to run ``/refresh-reference-data``. The codes are taken from
-the packaged lists by their upstream names, so a renamed or recoded commodity or country fails
-here first.
+The field names of one answer of each of the seven operations, read back from the response
+cache, are compared with those its model reads, and a field that ESR adds fails the run, named
+without a value (https://github.com/xippios/sdk-usda-esr/issues/71). The four list tasks,
+``list_commodities``, ``list_countries``, ``list_regions`` and ``list_units_of_measure``,
+answer from the packaged lists and send no request, so no live test calls them: their data is
+held against upstream by core's nightly comparison of the packaged lists, which fetches each
+list of ``LIVE_LISTS`` through its wrapper, one keyed call each (sdk-core ADR-0055), the signal
+to run ``/refresh-reference-data``. The codes are taken from the packaged lists by their
+upstream names, so a renamed or recoded commodity or country fails here first.
 
-The run makes 19 calls and sends 11 requests: the four packaged lists, the release list and six
+The run makes 26 calls and sends 11 requests: the four packaged lists, the release list and six
 exports answers, of wheat white to Canada in 2023, 2024, the current market year and the one
 before it, of soybeans to Mexico in 2024 and of wheat white to every country in 2024. Core's
-response cache answers the 8 other calls within its lifetime of 300 s (``_client.py``): the
+response cache answers the 15 other calls within its lifetime of 300 s (``_client.py``): the
 release list read by ``since``, by ``commodity_code``, by the two tests of the current market
-year and by their tasks, the series' 2024 and its current market year. With core's four
-attempts for each request the run makes at most 44 attempts, and at most 76 if it outlasts the
-cache's lifetime and every call is sent. Core's testing plugin prints the run's requests as
-``requests sent by the live run: <n>``, the count in the log of ``live.yml`` that
-``/release-prep`` cites.
+year and by their tasks, the series' 2024 and its current market year, and the seven reads of
+the field check. With core's four attempts for each request the run makes at most 44 attempts,
+and at most 104 if it outlasts the cache's lifetime and every call is sent. Core's testing
+plugin prints the run's requests as ``requests sent by the live run: <n>``, the count in the log
+of ``live.yml`` that ``/release-prep`` cites.
 """
 
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 
 import pytest
-from xippios.core import PackagedList
+from xippios.core import PackagedList, UpstreamModel
 from xippios.core.testing.live import *  # noqa: F403
 from xippios.usda.fas import Gateway
 
 from xippios.usda.esr import api, tasks
+from xippios.usda.esr._client import client
 from xippios.usda.esr.enums import UnitId
+from xippios.usda.esr.models import (
+    Commodity,
+    CommodityData,
+    Country,
+    DataReleaseInfo,
+    Region,
+    UnitOfMeasure,
+)
 from xippios.usda.esr.params import COMMODITIES, COUNTRIES, PACKAGE, REGIONS, UNITS
 
 pytestmark = [pytest.mark.live, pytest.mark.anyio]
@@ -215,3 +227,36 @@ async def test_get_exports_for_every_country_live() -> None:
     assert date(2023, 5, 25) < min(weeks), "wheat's market year 2024 starts in June 2023"
     assert max(weeks) < date(2024, 6, 14), "and ends in May 2024; its last week ends in June"
     assert (result.meta.vintage, result.meta.published_at) == (None, None)
+
+
+EXPORTS = "/api/esr/exports/commodityCode"
+FIELDS: dict[str, tuple[str, type[UpstreamModel]]] = {
+    "ESRData_GetCommodities": ("/api/esr/commodities", Commodity),
+    "ESRData_GetCountries": ("/api/esr/countries", Country),
+    "ESRData_GetRegions": ("/api/esr/regions", Region),
+    "ESRData_GetUnitsOfMeasure": ("/api/esr/unitsOfMeasure", UnitOfMeasure),
+    "ESRData_GetDataReleaseInfo": ("/api/esr/datareleasedates", DataReleaseInfo),
+    "ESRData_GetCountryData": (
+        f"{EXPORTS}/{WHEAT_WHITE}/countryCode/{CANADA}/marketYear/2024",
+        CommodityData,
+    ),
+    "ESRData_GetAllCountriesData": (
+        f"{EXPORTS}/{WHEAT_WHITE}/allCountries/marketYear/2024",
+        CommodityData,
+    ),
+}
+"""Each of the seven operations, the path of one answer that a test above reads, and the model
+that reads its records."""
+
+
+@pytest.mark.parametrize("operation", FIELDS)
+async def test_esr_sends_no_field_its_model_lacks_live(
+    operation: str, assert_fields_read: Callable[[type[UpstreamModel], object, str], None]
+) -> None:
+    """One answer of the operation, read again as decoded from the response cache, so it sends
+    nothing within the cache's lifetime: each field name of its records is one that the model
+    reads, and a field that ESR adds fails, named, never its value
+    (https://github.com/xippios/sdk-usda-esr/issues/71)."""
+    path, model = FIELDS[operation]
+    answer = await client.get_answer(path)
+    assert_fields_read(model, answer.payload, operation)

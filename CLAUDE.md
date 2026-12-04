@@ -50,7 +50,10 @@ the package does with it; `_client.classify` maps ESR's own answers once.
   `models.py`, each naming its fixture: the eight quantities as `Decimal` (net sales can be
   negative), `weekEndingDate` as `date`, the countries' names padded as upstream sends them.
   A week that straddles two market years comes in each, and the records carry no market
-  year, so `get_weekly_series` keeps both, the older year's row first.
+  year, so `get_weekly_series` keeps both, the older year's row first. A model ignores a
+  field it does not read, so the live run reads one answer of each operation again from the
+  cache and fails naming each field that its model lacks, never a value (`assert_fields_read`
+  of `tests/conftest.py`; https://github.com/xippios/sdk-usda-esr/issues/71).
 - `allCountries` has no paging. Over MCP `get_exports` keeps the family's cap, 200 rows or 64
   KB, with a note of its own that names `country_code` (`tasks.MCP_CAPS`; conventions §8,
   sdk-core ADR-0038; https://github.com/xippios/sdk-usda-esr/pull/3), and the cap's note tells

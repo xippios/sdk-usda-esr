@@ -10,13 +10,14 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
+import httpx
 import pytest
 import respx
-from xippios.core import ValidationError, parse
-from xippios.core.testing import fixture_path, load_fixture, sent_urls
+from xippios.core import UpstreamModel, ValidationError, parse
+from xippios.core.testing import ReplayFixture, fixture_path, load_fixture, sent_urls
 
 from xippios.usda.esr import api
-from xippios.usda.esr._client import BASE_URL
+from xippios.usda.esr._client import BASE_URL, client
 from xippios.usda.esr.enums import UnitId
 from xippios.usda.esr.models import (
     Commodity,
@@ -291,3 +292,79 @@ def test_a_week_ending_date_with_a_time_fails_the_answer() -> None:
             source="usda-esr",
             endpoint="ESRData_GetCountryData",
         )
+
+
+FIELDS: dict[str, tuple[str, str, type[UpstreamModel]]] = {
+    "ESRData_GetCommodities": ("get_commodities", "all", Commodity),
+    "ESRData_GetCountries": ("get_countries", "all", Country),
+    "ESRData_GetRegions": ("get_regions", "all", Region),
+    "ESRData_GetUnitsOfMeasure": ("get_units_of_measure", "all", UnitOfMeasure),
+    "ESRData_GetDataReleaseInfo": ("get_data_release_info", "all", DataReleaseInfo),
+    "ESRData_GetCountryData": ("get_country_data", "wheat_white_canada_2024", CommodityData),
+    "ESRData_GetAllCountriesData": ("get_all_countries_data", "cottonseed_2024", CommodityData),
+}
+"""Each of the seven operations, one recording of it, its wrapper and case, and the model that
+reads its records: the answers whose field names the live run compares
+(https://github.com/xippios/sdk-usda-esr/issues/71)."""
+
+ADDED = "exportsInTransit"
+"""The name of the field that a replay adds, which no model reads."""
+
+
+def _path(wrapper: str, case: str) -> str:
+    """The path that the recording ``wrapper``/``case`` answered, as ``client`` sends it."""
+    return httpx.URL(load_fixture(fixture_path(FIXTURES, wrapper, case)).request.url).path
+
+
+@pytest.mark.parametrize("operation", FIELDS)
+async def test_the_models_read_every_field_esr_was_recorded_sending(
+    operation: str,
+    replay_fixture: ReplayFixture,
+    assert_fields_read: Callable[[type[UpstreamModel], object, str], None],
+) -> None:
+    """Each operation's recorded answer, read as the live run reads it, ``client.get_answer`` on
+    its path: the model reads every field of every record."""
+    wrapper, case, model = FIELDS[operation]
+    replay_fixture(wrapper, case)
+    answer = await client.get_answer(_path(wrapper, case))
+    assert_fields_read(model, answer.payload, operation)
+
+
+@pytest.mark.parametrize("operation", FIELDS)
+async def test_a_field_esr_adds_fails_the_check_naming_it(
+    operation: str,
+    respx_mock: respx.MockRouter,
+    assert_fields_read: Callable[[type[UpstreamModel], object, str], None],
+) -> None:
+    """NOT RECORDED: each operation's recorded answer with one field added to its first record,
+    ``exportsInTransit``, a form that ESR was not seen to send (conventions §10, kind 4). The
+    model would ignore it and the answer parses, so the check fails, naming the field and the
+    model and never the value, since the log of the live run is public
+    (https://github.com/xippios/sdk-usda-esr/issues/71; conventions §10)."""
+    wrapper, case, model = FIELDS[operation]
+    recorded = load_fixture(fixture_path(FIXTURES, wrapper, case))
+    records = json.loads(recorded.response.body)
+    records[0] = {**records[0], ADDED: 271828}
+    respx_mock.get(recorded.request.url).mock(return_value=httpx.Response(200, json=records))
+    answer = await client.get_answer(_path(wrapper, case))
+    assert model.model_validate(answer.payload[0]), "the model reads the record, the field ignored"
+    with pytest.raises(pytest.fail.Exception) as failed:
+        assert_fields_read(model, answer.payload, operation)
+    assert str(failed.value) == (
+        f"{operation}: ESR sends exportsInTransit, which {model.__name__} does not read; add "
+        "each to the model"
+    )
+    assert "271828" not in str(failed.value), "a value is never named"
+
+
+async def test_an_answer_without_records_fails_the_check(
+    replay_fixture: ReplayFixture,
+    assert_fields_read: Callable[[type[UpstreamModel], object, str], None],
+) -> None:
+    """Rye 2024 for every country, ESR's recorded ``[]``: no record holds a name to compare, so
+    the check fails rather than pass an answer it could not read."""
+    replay_fixture("get_all_countries_data", "rye_2024")
+    answer = await client.get_answer(_path("get_all_countries_data", "rye_2024"))
+    with pytest.raises(pytest.fail.Exception) as failed:
+        assert_fields_read(CommodityData, answer.payload, "ESRData_GetAllCountriesData")
+    assert str(failed.value) == "ESRData_GetAllCountriesData: the answer holds no record to compare"
