@@ -28,10 +28,13 @@ time with ``meta.published_at_naive``, with no request more; for another market 
 decision of 2026-12-04). ``get_release_dates`` is the way to learn when ESR released the data
 (https://github.com/xippios/sdk-usda-esr/pull/7; sdk-core ADR-0041, decision 2). Its
 ``meta.published_at`` is the newest ``releaseTimeStamp`` as upstream gives it, naive, with
-``meta.published_at_naive`` set: no page states a time zone for it, and the rule under which
-exporters report names eastern time for their deadlines and the daily reports, none for the
-weekly publication (``docs/upstream/OBSERVED.md``, "The zone of ``releaseTimeStamp``"), so none
-is invented, since an invented zone could shift the time by hours in an as-of store. Its
+``meta.published_at_naive`` set: no page states a time zone for the field. The rule under which
+exporters report names eastern time for their deadlines and the daily reports, and FAS's
+program page names it for the weekly publication, every Thursday at 8:30 a.m. ET, which the
+stamp's 08:30 on a Thursday matches, but neither names the field (``docs/upstream/OBSERVED.md``,
+"The zone of ``releaseTimeStamp``"). So no zone is attached: a consumer that knows the
+publisher's zone assigns it outside the family (conventions §4; sdk-core ADR-0041, decision 2),
+and an invented zone could shift the time by hours in an as-of store. Its
 ``meta.vintage`` is that time in the form upstream prints it (``"2026-10-22T08:30:42.67"``),
 upstream's release identifier: where the identifier is the timestamp text, ``vintage`` holds
 the text and ``published_at`` its parsed value with the flag (conventions §4). The record keeps
