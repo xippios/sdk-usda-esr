@@ -62,10 +62,13 @@ EARLIEST_MARKET_YEAR = 1000
 
 The snapshot types ``marketYear`` as ``int32`` and names no range. ``classify`` maps
 ESR's answer for a market year it holds no data for to the shared package's ``NoDataForYear``
-through the gateway, so an early year needs no refusal of its own. Where ESR's data begins is not
-established, so no later bound is set. What ESR answered for market years 1900, 1998 and
-1999 is noted in ``docs/upstream/OBSERVED.md``, each answer with the probe that showed
-it, a recording or a request.
+through the gateway, so an early year needs no refusal of its own. ESR's records begin in
+market year 1985 for wheat white, All Upland Cotton, corn and cattle hides, and in 1986 for
+soybean cake and meal, one commodity of each month in which market years start, and every
+earlier year read, back to 1962, answers an empty list. No floor is set on that: it would be a
+rule of the package's own (conventions §14, sentence 3), and a caller who asks for an earlier
+year gets upstream's empty answer. What ESR answered for each year is noted in
+``docs/upstream/OBSERVED.md``, under "Where ESR's data begins", with the request that showed it.
 """
 
 

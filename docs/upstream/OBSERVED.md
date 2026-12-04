@@ -15,7 +15,9 @@ gives it, and the sample. A sample recorded as a fixture is named by its path un
 `tests/fixtures/`, whose `recorded_at` gives the time of the request. A probe that kept no
 answer says so and names its request, with its date where the text that held the note
 gave one. The notes moved here on 2026-11-20 from `CLAUDE.md` and the docstring of
-`params.EARLIEST_MARKET_YEAR`; no request was sent to write this file.
+`params.EARLIEST_MARKET_YEAR`; no request was sent to write them. The notes on where ESR's
+data begins come from one run of `scripts/probe_first_years.py` on 2026-12-04, which kept its
+answers outside the repository.
 
 ## The answers' shapes
 
@@ -133,15 +135,91 @@ Probe: 2026-10-28, `ESRData_GetCountryData`; the request
 `GET /api/esr/exports/commodityCode/104/countryCode/1220/marketYear/2028`, one keyed call,
 kept no answer.
 
-### Where ESR's data begins is not established
+### An empty list for one destination in a year with records
 
 Market years 1998 and 1999 of wheat white to Canada answered HTTP 200 with `[]`, as a pair
-without exports does, where market year 1900 answers HTTP 404 (below): where ESR's data
-begins is not established.
+without exports does, where market year 1900 answers HTTP 404 (below). Wheat white's
+every-country form holds records from market year 1985 on (below), so an empty list for one
+destination tells no more than that it had none.
 
 Probe: 2026-10-25, `ESRData_GetCountryData`; the requests
 `GET /api/esr/exports/commodityCode/104/countryCode/1220/marketYear/1998` and
 `GET /api/esr/exports/commodityCode/104/countryCode/1220/marketYear/1999` kept no answer.
+
+## Where ESR's data begins
+
+### Wheat white, from June: records from market year 1985
+
+Market year 1985 of Wheat - White (104), June 1984 to May 1985, is the first year that holds
+records in the every-country form: 3 records for two destinations, in the weeks ending
+1985-05-30 and 1985-06-06. Market year 1984 answers HTTP 200 with `[]`, as 1962, 1977, 1981
+and 1983 do, and no year read answers HTTP 404. 1993 holds 795 records and 2024 1,012; the
+bisection takes every year after 1985 to hold records, as those two do.
+
+Probe: 2026-12-04, `ESRData_GetAllCountriesData`, the 8 requests of
+`scripts/probe_first_years.py` for 104, market year 2024 and then 1962, 1993, 1977, 1985,
+1981, 1983 and 1984, which kept no answer in the repository, the two around the first year
+`GET /api/esr/exports/commodityCode/104/allCountries/marketYear/1985` and
+`GET /api/esr/exports/commodityCode/104/allCountries/marketYear/1984`.
+
+### All Upland Cotton, from August: records from market year 1985
+
+Market year 1985 of All Upland Cotton (1404), August 1984 to July 1985, is the first year that
+holds records in the every-country form: 47 records for 11 destinations, in 37 weeks from the
+week ending 1984-11-22 to the week ending 1985-08-01. Market year 1984 answers HTTP 200 with
+`[]`, as 1962, 1977, 1981 and 1983 do, and no year read answers HTTP 404. 1993 holds 3,107
+records and 2024 1,775; the bisection takes every year after 1985 to hold records, as those
+two do.
+
+Probe: 2026-12-04, `ESRData_GetAllCountriesData`, the 8 requests of
+`scripts/probe_first_years.py` for 1404, market year 2024 and then 1962, 1993, 1977, 1985,
+1981, 1983 and 1984, which kept no answer in the repository, the two around the first year
+`GET /api/esr/exports/commodityCode/1404/allCountries/marketYear/1985` and
+`GET /api/esr/exports/commodityCode/1404/allCountries/marketYear/1984`.
+
+### Corn, from September: records from market year 1985
+
+Market year 1985 of Corn (401), September 1984 to August 1985, is the first year that holds
+records in the every-country form: 11 records for two destinations, in 9 weeks from the week
+ending 1985-07-11 to the week ending 1985-09-05. Market year 1984 answers HTTP 200 with `[]`,
+as 1962, 1977, 1981 and 1983 do, and no year read answers HTTP 404. 1993 holds 3,568 records
+and 2024 1,944; the bisection takes every year after 1985 to hold records, as those two do.
+
+Probe: 2026-12-04, `ESRData_GetAllCountriesData`, the 8 requests of
+`scripts/probe_first_years.py` for 401, market year 2024 and then 1962, 1993, 1977, 1985,
+1981, 1983 and 1984, which kept no answer in the repository, the two around the first year
+`GET /api/esr/exports/commodityCode/401/allCountries/marketYear/1985` and
+`GET /api/esr/exports/commodityCode/401/allCountries/marketYear/1984`.
+
+### Soybean cake & meal, from October: records from market year 1986
+
+Market year 1986 of Soybean cake & meal (901), October 1985 to September 1986, is the first
+year that holds records in the every-country form: 1,972 records for 54 destinations, in 51
+weeks from the week ending 1985-10-17 to the week ending 1986-10-02. Market year 1985 answers
+HTTP 200 with `[]`, as 1962 and 1977 do, and no year read answers HTTP 404. 1987 holds 2,648
+records, 1989 1,965, 1993 2,743 and 2024 3,021; the bisection takes every year after 1986 to
+hold records, as those four do.
+
+Probe: 2026-12-04, `ESRData_GetAllCountriesData`, the 8 requests of
+`scripts/probe_first_years.py` for 901, market year 2024 and then 1962, 1993, 1977, 1985,
+1989, 1987 and 1986, which kept no answer in the repository, the two around the first year
+`GET /api/esr/exports/commodityCode/901/allCountries/marketYear/1986` and
+`GET /api/esr/exports/commodityCode/901/allCountries/marketYear/1985`.
+
+### Cattle hides, from January: records from market year 1985
+
+Market year 1985 of Cattle Hides - Whole - Excluding Wet Blues (1601), the calendar year 1985,
+is the first year that holds records in the every-country form: 3 records for three
+destinations, all in the week ending 1986-01-02, each with `nextMYOutstandingSales` and
+`nextMYNetSales` its only quantities above zero. Market year 1984 answers HTTP 200 with `[]`, as 1962, 1977, 1981 and 1983 do, and no
+year read answers HTTP 404. 1993 holds 1,216 records and 2024 913; the bisection takes every
+year after 1985 to hold records, as those two do.
+
+Probe: 2026-12-04, `ESRData_GetAllCountriesData`, the 8 requests of
+`scripts/probe_first_years.py` for 1601, market year 2024 and then 1962, 1993, 1977, 1985,
+1981, 1983 and 1984, which kept no answer in the repository, the two around the first year
+`GET /api/esr/exports/commodityCode/1601/allCountries/marketYear/1985` and
+`GET /api/esr/exports/commodityCode/1601/allCountries/marketYear/1984`.
 
 ## Refusals
 
