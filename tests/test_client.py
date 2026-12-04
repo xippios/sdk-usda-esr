@@ -63,9 +63,7 @@ def synthesised(
     headers: dict[str, str] | None = None,
     path: str = "/api/esr/commodities",
 ) -> httpx.Response:
-    """NOT RECORDED as such: an answer in the shape api.data.gov documents and sends.
-    It is composed from what the gateway documents (conventions §10, kind 2).
-    """
+    """An answer at an ESR path from what the caller passes; the calling test marks its kind."""
     return httpx.Response(
         status,
         json=body,
