@@ -4,6 +4,74 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/) (pre-1.0: breaking changes bump the minor).
 
+## [0.5.0] - 2026-12-05
+
+### Added
+
+- `get_exports` takes `week_ending_date`, named after ESR's `weekEndingDate`, which keeps the
+  rows of one week after the one request: `get_exports(1201, 2024,
+  week_ending_date=date(2024, 8, 1))` is the 11 destinations of cottonseed's week ending
+  2024-08-01. A date whole weeks after the newest week of the commodity's current market year,
+  where the call reads the release list, up to the week that holds the market year's last day,
+  raises `NotFoundError` naming that newest week, as a week ESR has not released. Any other
+  date that ends no week of an answer with rows, one on another weekday or past that last week
+  among them, raises `InvalidRequestError` naming the two nearest week ending dates, and the
+  MCP tool's cap note names the argument. (https://github.com/xippios/sdk-usda-esr/issues/36,
+  https://github.com/xippios/sdk-usda-esr/issues/109,
+  https://github.com/xippios/sdk-usda-esr/issues/113)
+
+### Changed
+
+- Where the call reads the release list, a market year from the calendar year on, `get_exports`
+  for a commodity's current market year and `get_weekly_series` for a range ending in it set
+  `meta.vintage` to the commodity's release time as ESR's release list prints it,
+  `"2026-10-22T08:30:42.67"`, `meta.published_at` to that time without a zone, with
+  `meta.published_at_naive` set, where both stayed empty, and `meta.retrieved_at` to the oldest
+  of the list's time and the rows', with no request more. Every other market year leaves both
+  empty, as does a calendar-year commodity's current market year in January until ESR releases
+  a week of the new year, and the tools' descriptions say why: the rows state no release, and
+  the list's time, the commodity's last release, may be another market year's. The list and the
+  exports are two reads, each cached for 300 s, so an answer read across a release can name the
+  release before or after the one its rows come from.
+  (https://github.com/xippios/sdk-usda-esr/issues/70,
+  https://github.com/xippios/sdk-usda-esr/issues/107,
+  https://github.com/xippios/sdk-usda-esr/issues/108)
+- The docstring of `models.CommodityData` says what 7 CFR part 20, the rule under which
+  exporters report, states of the eight quantities, and that no page read says what each
+  holds. `docs/upstream/OBSERVED.md` quotes FAS's program page, which states the weekly
+  publication, every Thursday at 8:30 a.m. eastern time, but no zone for `releaseTimeStamp`,
+  and the snapshot keeps the rule.
+  (https://github.com/xippios/sdk-usda-esr/issues/26)
+- The docstring of `params.EARLIEST_MARKET_YEAR` says where ESR's records begin, market year
+  1985, or 1986 for soybean cake & meal, for one commodity of each month in which market years
+  start, and that every earlier year read answers an empty list. `docs/upstream/OBSERVED.md`
+  notes each of the five commodities with the requests that showed it.
+  (https://github.com/xippios/sdk-usda-esr/issues/22)
+- The README's `## Scope` says why the XML form that ESR documents is not offered: it carries
+  the records of the JSON answer, which the package reads already, as the maintainer decided
+  on 2026-12-04. (https://github.com/xippios/sdk-usda-esr/issues/82)
+- The docstring of `xippios.usda.esr.api` says that each wrapper returns core's `Answer`, the
+  models as its `payload`, where it said that a wrapper returns models, and that of the
+  client says that the quota policy waits a spent quota out within 30 s before it refuses a
+  request unsent, as the README states. (https://github.com/xippios/sdk-usda-esr/issues/93)
+- The docstring of `tasks.MCP_CAPS` states the whole answer of `usda_esr_list_countries` at
+  29,170 bytes of compact JSON, the regions' names in its `meta` counted, where it stated
+  28,936 bytes, and a test measures the figure on the packaged list.
+  (https://github.com/xippios/sdk-usda-esr/issues/91)
+- The descriptions of the MCP tools `usda_esr_list_commodities`, `usda_esr_list_countries`,
+  `usda_esr_list_regions` and `usda_esr_list_units_of_measure`, and the README's example of
+  `list_countries`, no longer state the day the package fetched the list, which the next
+  refresh of the lists would leave false. Each answer's `meta.retrieved_at` holds the time of
+  the fetch. (https://github.com/xippios/sdk-usda-esr/issues/81)
+
+### Breaking
+
+- `get_exports` answers a market year that ESR holds no data for, such as 1900, with the empty
+  list and a note in `meta.notes` naming ESR's answer, HTTP 404 with an empty body, where it
+  raised `NoDataForYear`, so a caller that caught that error reads the note instead. A market
+  year without exports still answers the empty list without a note.
+  (https://github.com/xippios/sdk-usda-esr/issues/88)
+
 ## [0.4.0] - 2026-11-26
 
 ### Added
