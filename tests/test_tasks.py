@@ -840,12 +840,16 @@ async def test_week_ending_date_over_mcp(
     line = " ".join(schema["description"].split())
     assert "is refused after it with ``InvalidRequestError``, naming the nearest" in line
     assert (
-        "one after the newest week of the commodity's current market year, where the call "
-        "reads the release list, up to the week that holds the market year's last day, with "
-        "``NotFoundError``, naming the newest week"
+        "a date whole weeks after the newest week of the commodity's current market year, where "
+        "the call reads the release list, up to the week that holds the market year's last day, "
+        "with ``NotFoundError``, naming the newest week"
     ) in line, (
         "both refusals, the condition of the second, which January's window lacks, and its bound"
     )
+    assert (
+        "any other date after the newest week, on another weekday or past that last week, is "
+        "refused with ``InvalidRequestError`` too"
+    ) in line, "a date on no week ending day takes the first refusal"
 
 
 def test_week_ending_date_over_http(replay_fixture: Callable[[str, str], respx.Route]) -> None:
@@ -1462,8 +1466,9 @@ def test_a_week_past_the_current_market_year_s_end_is_malformed(
     """Recorded 2026-12-04: wheat white to Canada in market year 2027, 26 weeks to 2026-11-26,
     and the recorded release list, whose record ends that market year on Monday 2027-05-31.
     ESR's weeks end on the answer's Thursdays, so the last week the market year can hold is the
-    week ending 2027-06-03, which holds that day: up to it a date is a week ESR has not released
-    and keeps ``NotFoundError`` naming the newest week (``WEEK_UNRELEASED``). A date after it,
+    week ending 2027-06-03, which holds that day: up to it a Thursday is a week ESR has not
+    released and keeps ``NotFoundError`` naming the newest week (``WEEK_UNRELEASED``). A date
+    after it,
     the next Thursday or one in 2030, is no week of market year 2027, which ESR will never
     release in it, so it is refused with ``InvalidRequestError`` naming the answer's nearest
     week ending dates, as a date after the last week of an earlier market year is
@@ -1487,6 +1492,35 @@ def test_a_week_past_the_current_market_year_s_end_is_malformed(
         )
         assert past.value.source == "usda-esr"
     assert (releases.call_count, exports.call_count) == (1, 1)
+
+
+@pytest.mark.usefixtures("in_2026")
+@pytest.mark.parametrize(
+    "asked",
+    [date(2026, 11, 27), date(2027, 5, 31)],
+    ids=["the_friday_after_the_newest_week", "the_market_year_s_last_day"],
+)
+def test_a_date_on_no_week_ending_day_after_the_newest_week_is_malformed(
+    replay_fixture: Callable[[str, str], respx.Route], asked: date
+) -> None:
+    """Recorded 2026-12-04: wheat white to Canada in market year 2027, 26 weeks to Thursday
+    2026-11-26, and the recorded release list, whose record ends that market year on Monday
+    2027-05-31. ESR's weeks end seven days apart, so a date that is no whole number of weeks
+    after the newest, the next day or the market year's last day, ends no week ESR will ever
+    release: it is refused with ``InvalidRequestError`` naming the answer's nearest week ending
+    dates, as a Wednesday between two weeks of the answer is, and never as a week not yet
+    released (https://github.com/xippios/sdk-usda-esr/issues/113; conventions §4,
+    ``InvalidRequestError`` stays for a malformed request; sdk-core ADR-0007)."""
+    replay_fixture(RELEASES, "all")
+    replay_fixture(COUNTRY, "wheat_white_canada_2027")
+    with pytest.raises(InvalidRequestError) as info:
+        tasks.get_exports(WHEAT_WHITE, 2027, country_code=CANADA, week_ending_date=asked)
+    assert str(info.value) == (
+        f"week_ending_date {asked.isoformat()} ends no week of ESR's answer for commodity 104, "
+        "country 1220, market year 2027; the week ending dates of the answer nearest to it: "
+        "2026-11-19, 2026-11-26. The release list was read, the exports were requested and no "
+        "row is returned: pass one of those dates, or omit week_ending_date for every week."
+    )
 
 
 @pytest.mark.anyio
