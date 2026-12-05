@@ -47,8 +47,10 @@ from xippios.usda.esr import get_exports, get_release_dates
 result = get_exports(104, 2024, country_code=1220)  # wheat white, market year 2024, to Canada
 week = result.data[-1]
 week.week_ending_date, week.accumulated_exports, week.unit_id  # 2024-06-06, Decimal('16217'), 1
-result.meta.vintage, result.meta.published_at  # None, None: the exports state no release
+result.meta.vintage, result.meta.published_at  # None, None: 2024 is no current market year
 result.meta.retrieved_at, result.meta.request
+current = get_exports(104, 2027, country_code=1220)  # current in late 2026: the list is read
+current.meta.vintage, current.meta.published_at_naive  # "2026-10-22T08:30:42.67", True
 
 releases = get_release_dates()  # one record per commodity
 wheat = next(r for r in releases.data if r.commodity_code == 104)
@@ -158,9 +160,9 @@ destination, and its note says to narrow `start_year` and `end_year`.
 
 | Upstream operation | Task function | MCP tool | Status |
 | --- | --- | --- | --- |
-| `ESRData_GetCountryData` (`exports/commodityCode/{commodityCode}/countryCode/{countryCode}/marketYear/{marketYear}`) | `get_exports(commodity_code, market_year, *, country_code, week_ending_date=None)` | `usda_esr_get_exports` | alpha; a market year past the commodity's current one is refused; `week_ending_date` keeps one week |
-| `ESRData_GetAllCountriesData` (`exports/commodityCode/{commodityCode}/allCountries/marketYear/{marketYear}`) | `get_exports(commodity_code, market_year, *, week_ending_date=None)` | `usda_esr_get_exports` | alpha; `week_ending_date` keeps one week |
-| `ESRData_GetCountryData` | `get_weekly_series(commodity_code, country_code, *, start_year, end_year)` | `usda_esr_get_weekly_series` | alpha; a range of market years, one request per market year, at most 10; a range past the commodity's current market year is refused |
+| `ESRData_GetCountryData` (`exports/commodityCode/{commodityCode}/countryCode/{countryCode}/marketYear/{marketYear}`) | `get_exports(commodity_code, market_year, *, country_code, week_ending_date=None)` | `usda_esr_get_exports` | alpha; a market year past the commodity's current one is refused; the current one names its release where the call reads the release list, from the calendar year on; `week_ending_date` keeps one week |
+| `ESRData_GetAllCountriesData` (`exports/commodityCode/{commodityCode}/allCountries/marketYear/{marketYear}`) | `get_exports(commodity_code, market_year, *, week_ending_date=None)` | `usda_esr_get_exports` | alpha; the current market year names its release where the call reads the release list, from the calendar year on; `week_ending_date` keeps one week |
+| `ESRData_GetCountryData` | `get_weekly_series(commodity_code, country_code, *, start_year, end_year)` | `usda_esr_get_weekly_series` | alpha; a range of market years, one request per market year, at most 10; a range past the commodity's current market year is refused, and one ending in it names its release where the call reads the release list |
 | `ESRData_GetDataReleaseInfo` (`datareleasedates`) | `get_release_dates(*, commodity_code=None, since=None)` | `usda_esr_get_release_dates` | alpha; `since` keeps the commodities released after an earlier call's `meta.vintage`, `commodity_code` one commodity's record |
 | `ESRData_GetCommodities` (`commodities`) | `list_commodities(*, search=None)` | `usda_esr_list_commodities` | packaged; `list_*` task |
 | `ESRData_GetCountries` (`countries`) | `list_countries(*, region_id=None, search=None)` | `usda_esr_list_countries` | packaged; `list_*` task |

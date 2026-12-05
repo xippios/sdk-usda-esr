@@ -7,6 +7,7 @@ import inspect
 import json
 from collections.abc import Callable
 from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
 
 import httpx
@@ -271,6 +272,76 @@ def test_valid_codes_without_exports_are_an_empty_result(
         "every country at once and no rows: the commodity asked for alone is named (#85)"
     )
     assert route.call_count == 1
+
+
+def test_a_commodity_of_the_unit_number_without_exports_in_2025(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """Recorded 2026-12-04: cattle hides cut into croupons (1604), one of the three
+    commodities whose unit is NUMBER (4), answer ``[]`` to every country in market year 2025;
+    the unit's records come from 1606 (``UNITS``; ``docs/upstream/OBSERVED.md``, "The
+    quantities in each unit")."""
+    route = replay_fixture(ALL, "hides_1604_2025")
+    result = tasks.get_exports(1604, 2025)
+    assert sent_urls(route) == [f"{EXPORTS}/1604/allCountries/marketYear/2025"]
+    assert result.data == []
+    assert result.meta.notes == []
+    assert set(result.meta.names) == {"commodity_code"}
+    assert route.call_count == 1
+
+
+UNITS = {
+    UnitId.METRIC_TONS: ("beef_muscle_cuts_2025", 1701, 2025, None, "Metric Tons"),
+    UnitId.RUNNING_BALES: ("all_upland_cotton_2026", 1404, 2026, None, "Running Bales"),
+    UnitId.PIECES: ("hides_1601_2025", 1601, 2025, None, "Pieces"),
+    UnitId.NUMBER: ("hides_1606_2025", 1606, 2025, None, "NUMBER"),
+    UnitId.POUNDS: ("hides_1605_2025", 1605, 2025, 71, "Pounds"),
+}
+"""Each unit an every-country recording of 2026-12-04 holds: its case, commodity and market
+year, the records of a recording kept whole and the unit's packaged name. The recordings of
+1404, 1601, 1606 and 1701 are cut to their newest weeks, so a test asserts their shape and
+never their size (conventions §10); that of 1605 keeps its whole answer of 71 records. NUMBER
+(4) comes from 1606, since 1604 answered ``[]``."""
+
+
+def test_the_recordings_hold_every_unit() -> None:
+    """Every member of ``UnitId``, the packaged units, has an exports recording whose records
+    come in it (https://github.com/xippios/sdk-usda-esr/issues/25)."""
+    assert set(UNITS) == set(UnitId)
+
+
+@pytest.mark.usefixtures("in_2026")
+@pytest.mark.parametrize("unit", list(UNITS), ids=lambda unit: unit.name.lower())
+def test_each_unit_recorded_comes_in_whole_numbers(
+    replay_fixture: ReplayFixture, unit: UnitId
+) -> None:
+    """The eight quantities of every record come as whole numbers in each unit recorded, none
+    null, and the model reads them as ``Decimal`` unchanged: a null or a fraction would change
+    the model, and none came (https://github.com/xippios/sdk-usda-esr/issues/25). A cut
+    recording is asserted by its shape, the commodity, the unit and the eight quantities of
+    each record, and the one kept whole by its count too (conventions §10). Market year 2026 of
+    All Upland Cotton reads the release list in 2026; its current market year there is 2027, so
+    no release is named."""
+    case, commodity_code, market_year, whole, name = UNITS[unit]
+    if market_year == 2026:
+        replay_fixture(RELEASES, "all")
+    route = replay_fixture(ALL, case)
+    result = tasks.get_exports(commodity_code, market_year)
+    assert sent_urls(route) == [f"{EXPORTS}/{commodity_code}/allCountries/marketYear/{market_year}"]
+    assert result.data, "records in the unit"
+    if whole is not None:
+        assert len(result.data) == whole, "the whole answer"
+    assert {(r.commodity_code, r.unit_id) for r in result.data} == {(commodity_code, unit)}
+    assert result.meta.names["unit_id"] == {str(unit.value): name}
+    quantities = [
+        value
+        for record in result.data
+        for value in record.model_dump().values()
+        if isinstance(value, Decimal)
+    ]
+    assert len(quantities) == 8 * len(result.data), "eight quantities in each record, none null"
+    assert all(value == value.to_integral_value() for value in quantities), "whole numbers"
+    assert (result.meta.vintage, result.meta.published_at) == (None, None)
 
 
 def test_no_release_has_no_newest_release() -> None:
@@ -1183,7 +1254,12 @@ def test_get_exports_reads_the_release_list_from_the_calendar_year_on(
     """2027 in 2026, wheat white's current market year: the release list first, then the
     exports, two requests, and a second call is the cache's answer to both. A market year
     named by the calendar year or a later one may not be released, so it is read; one
-    before it is not (``test_get_exports_for_one_country``)."""
+    before it is not (``test_get_exports_for_one_country``). The current market year names
+    its release from the list that the call reads, with no request more: ``meta.vintage`` is
+    wheat white's ``releaseTimeStamp`` as ESR prints it and ``meta.published_at`` that time,
+    naive and flagged, since no page states its zone
+    (https://github.com/xippios/sdk-usda-esr/issues/70; conventions §4; sdk-core ADR-0041,
+    decision 2)."""
     releases = replay_fixture(RELEASES, "all")
     exports = replay_fixture(ALL, "wheat_white_2027")
     result = tasks.get_exports(WHEAT_WHITE, 2027)
@@ -1194,9 +1270,110 @@ def test_get_exports_reads_the_release_list_from_the_calendar_year_on(
     assert len(result.data) == 385
     assert result.meta.endpoint == "ESRData_GetAllCountriesData"
     assert result.meta.request == {"commodity_code": 104, "market_year": 2027}
-    assert result.meta.vintage is None
-    assert tasks.get_exports(WHEAT_WHITE, 2027).data == result.data
+    assert result.meta.vintage == RELEASED, "wheat white's release time as ESR prints it"
+    assert result.meta.published_at == datetime(2026, 10, 22, 8, 30, 42, 670000)
+    assert result.meta.published_at.tzinfo is None, "no zone invented"
+    assert result.meta.published_at_naive is True
+    again = tasks.get_exports(WHEAT_WHITE, 2027)
+    assert again.data == result.data
+    assert (again.meta.vintage, again.meta.published_at) == (RELEASED, result.meta.published_at)
     assert (releases.call_count, exports.call_count) == (1, 1), "the cache's answers"
+
+
+@pytest.mark.usefixtures("in_2026")
+def test_a_year_that_reads_the_release_list_but_is_not_current_names_no_release(
+    replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
+) -> None:
+    """2026 in 2026: a market year named by the calendar year reads the release list, but
+    wheat white's current market year is 2027, so ``meta.vintage`` and ``meta.published_at``
+    stay empty: the release names the current market year alone, and a release time that may
+    revise several market years is no release of an earlier one
+    (https://github.com/xippios/sdk-usda-esr/issues/70, the maintainer's decision of
+    2026-12-04; conventions §4). ``year_2099``'s recorded ``[]`` at the 2026 URL stands in for
+    the exports and the test asserts only what was sent and the release, which no exports body
+    sets: NOT RECORDED there (conventions §10, kind 3)."""
+    releases = replay_fixture(RELEASES, "all")
+    replay_fixture(COUNTRY, "year_2099", url=f"{EXPORTS}/104/countryCode/1220/marketYear/2026")
+    result = tasks.get_exports(WHEAT_WHITE, 2026, country_code=CANADA)
+    assert [str(call.request.url) for call in respx_mock.calls] == [
+        RELEASE_DATES,
+        f"{EXPORTS}/104/countryCode/1220/marketYear/2026",
+    ], "the release list read, and nothing more than without the release"
+    assert releases.call_count == 1
+    assert (result.meta.vintage, result.meta.published_at) == (None, None)
+    assert result.meta.published_at_naive is False
+
+
+@pytest.mark.usefixtures("in_2026")
+def test_one_country_in_the_current_market_year_names_its_release(
+    replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
+) -> None:
+    """Recorded 2026-12-04: wheat white to Canada in market year 2027, 26 weeks from
+    2026-06-04 to 2026-11-26. In 2026 the call reads the release list first, then the one
+    destination, and names wheat white's release as for every country
+    (https://github.com/xippios/sdk-usda-esr/issues/70). The list was recorded before the
+    exports, so its release is older than their newest week: the task names the release
+    that the list states and compares no week with it."""
+    replay_fixture(RELEASES, "all")
+    replay_fixture(COUNTRY, "wheat_white_canada_2027")
+    result = tasks.get_exports(WHEAT_WHITE, 2027, country_code=CANADA)
+    assert [str(call.request.url) for call in respx_mock.calls] == [
+        RELEASE_DATES,
+        f"{EXPORTS}/104/countryCode/1220/marketYear/2027",
+    ]
+    assert len(result.data) == 26
+    assert {(r.commodity_code, r.country_code, r.unit_id) for r in result.data} == {
+        (104, 1220, UnitId.METRIC_TONS)
+    }
+    assert (result.data[0].week_ending_date, result.data[-1].week_ending_date) == (
+        date(2026, 6, 4),
+        date(2026, 11, 26),
+    )
+    assert result.meta.request == {"commodity_code": 104, "market_year": 2027, "country_code": 1220}
+    assert result.meta.vintage == RELEASED
+    assert result.meta.published_at == datetime(2026, 10, 22, 8, 30, 42, 670000)
+    assert result.meta.published_at_naive is True
+
+
+@pytest.mark.usefixtures("in_2026")
+def test_an_empty_404_in_the_current_market_year_names_its_release(
+    replay_fixture: ReplayFixture, respx_mock: respx.MockRouter
+) -> None:
+    """ESR's empty 404 for wheat white's current market year, 2027, in 2026: the call has read
+    the release list, so its empty answer and its note carry the release as the rows would
+    (https://github.com/xippios/sdk-usda-esr/issues/70; conventions §4). NOT RECORDED there:
+    ``year_1900``'s recorded empty 404 of the every-country form is served at the 2027 path
+    (conventions §10, kind 3)."""
+    replay_fixture(RELEASES, "all")
+    path = f"{EXPORTS}/104/allCountries/marketYear/2027"
+    replay_fixture(ALL, "year_1900", url=path)
+    result = tasks.get_exports(WHEAT_WHITE, 2027)
+    assert [str(call.request.url) for call in respx_mock.calls] == [RELEASE_DATES, path]
+    assert result.data == []
+    assert len(result.meta.notes) == 1, "the note on ESR's empty 404"
+    assert result.meta.notes[0].startswith(
+        "ESR has no data for commodity 104, every country, market year 2027: GET "
+    )
+    assert result.meta.vintage == RELEASED
+    assert result.meta.published_at == datetime(2026, 10, 22, 8, 30, 42, 670000)
+    assert result.meta.published_at_naive is True
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("in_2026")
+async def test_the_current_market_year_names_its_release_over_mcp(
+    replay_fixture: Callable[[str, str], respx.Route],
+) -> None:
+    """Over MCP the meta carries the release of wheat white's current market year beside its
+    newest weeks: the text as ESR prints it, the time without a zone, and the flag."""
+    replay_fixture(RELEASES, "all")
+    replay_fixture(ALL, "wheat_white_2027")
+    payload = await mcp_call(
+        server, "usda_esr_get_exports", {"commodity_code": 104, "market_year": 2027}
+    )
+    assert payload["meta"]["vintage"] == RELEASED
+    assert payload["meta"]["published_at"] == "2026-10-22T08:30:42.670000", "no zone added"
+    assert payload["meta"]["published_at_naive"] is True
 
 
 @pytest.mark.usefixtures("in_2026")
@@ -1292,8 +1469,12 @@ async def test_the_exports_tool_states_its_refusal_and_its_requests() -> None:
     no data for answers the empty list with a note, where it said that it raises, and states
     the most that one call sends, retries counted: the release list and the exports, each up
     to four attempts (conventions §8; sdk-core ADR-0061, decision 8;
-    https://github.com/xippios/sdk-usda-esr/issues/88). The cap's note states it too and names
-    both filters, ``country_code`` and ``week_ending_date``
+    https://github.com/xippios/sdk-usda-esr/issues/88). It says when the meta names a release:
+    where the call reads the release list and the list names the market year asked as the
+    commodity's current one, and not in January's window, when a calendar-year commodity's
+    current market year comes before the calendar year and reads no list
+    (https://github.com/xippios/sdk-usda-esr/issues/70). The
+    cap's note states it too and names both filters, ``country_code`` and ``week_ending_date``
     (https://github.com/xippios/sdk-usda-esr/issues/36). The family's test holds the
     description under 1,000 characters."""
     tools = {tool.name: tool for tool in await server.list_tools()}
@@ -1304,6 +1485,12 @@ async def test_the_exports_tool_states_its_refusal_and_its_requests() -> None:
     assert "(1900) answers the empty list with a note" in description
     assert "(1900) raises" not in description
     assert "at most 2 requests, 8 attempts with retries" in description
+    assert (
+        "Where the list is read and names ``market_year`` as current, ``meta.vintage`` is its "
+        "release time as ESR prints it and ``meta.published_at`` that time without a zone; "
+        "otherwise both stay empty"
+    ) in description, "when the release is named, and how (sdk-usda-esr#70; conventions §4)"
+    assert "since the records state no release" not in description
     note = tasks.MCP_CAPS["get_exports"].note
     assert note is not None
     assert "pass country_code, " in note

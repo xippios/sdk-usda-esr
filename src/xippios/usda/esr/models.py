@@ -146,7 +146,11 @@ class DataReleaseInfo(UpstreamModel):
     upstream sends (https://github.com/xippios/sdk-usda-esr/issues/60, part 3).
     ``get_release_dates`` gives the newest one as ``meta.published_at``, flagged
     ``published_at_naive``, and its text as upstream sent it, which the wrapper reads from the
-    decoded answer, as ``meta.vintage`` (sdk-core ADR-0041, decision 2).
+    decoded answer, as ``meta.vintage`` (sdk-core ADR-0041, decision 2); ``get_exports`` and
+    ``get_weekly_series`` give the commodity's own the same way where they answer its current
+    market year and the call reads the list, a market year from the calendar year on, so a
+    calendar-year commodity's current market year names none in January, until ESR releases a
+    week of the new year (https://github.com/xippios/sdk-usda-esr/issues/70).
 
     Attributes:
         commodity_code: ``commodityCode``, e.g. ``104`` (Wheat - White).
@@ -179,10 +183,13 @@ class CommodityData(UpstreamModel):
 
     The eight quantities arrive as JSON integers in the unit ``unit_id`` names (metric tons
     for wheat) and become ``Decimal`` (the package's decision; sdk-core ADR-0031, decision
-    1): every recorded value is a whole number, and a ``Decimal`` keeps any fraction
-    upstream may send; the adapters serialise them as JSON numbers. The net sales can be
-    negative (``currentMYNetSales`` down to -1615 in the cottonseed recording). Their names
-    are ESR's, and no page read names them or says what each holds: 7 CFR part 20, the rule
+    1): every recorded value is a whole number, none null, in each of the five units
+    (``get_all_countries_data/beef_muscle_cuts_2025``, ``all_upland_cotton_2026``,
+    ``hides_1601_2025``, ``hides_1606_2025`` and ``hides_1605_2025``, units 1 to 5), and a
+    ``Decimal`` keeps any fraction upstream may send; the adapters serialise them as JSON
+    numbers. The net sales can be negative (``currentMYNetSales`` down to -1615 in the
+    cottonseed recording). Their names are ESR's, and no page read names them or says what
+    each holds: 7 CFR part 20, the rule
     under which exporters report, which the snapshot keeps, states what an exporter reports
     each week for each marketing year and destination, from the new export sales made during
     the week to the exports made against export sales and the outstanding balance, and that

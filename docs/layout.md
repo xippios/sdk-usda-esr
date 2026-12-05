@@ -36,9 +36,13 @@ scripts/
                    docs/upstream/ and prints the sentences that name a quantity, a release
                    day or a time zone
 tests/
+  conftest.py      also assert_fields_read, the check that each field name of an answer's
+                   records is one its model reads, failing with the names alone, which the
+                   live run and test_api.py share
   test_lists.py    the list tasks answer the recorded lists from the package, without a call
   test_series.py   the weekly series replays the recorded exports answers: order only
-  test_api.py      replay tests for the endpoint wrappers
+  test_api.py      replay tests for the endpoint wrappers, and the check of field names on
+                   each operation's recording, as it stands and with one field added
   test_client.py   wiring, classify on recorded error bodies, the gateway's quota policy on
                    a 429, core's response cache
   test_params.py   packaged lists, the enum, the code and year checks, the reference script

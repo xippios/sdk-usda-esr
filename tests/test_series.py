@@ -63,6 +63,8 @@ def _country_url(market_year: int, commodity_code: int = 104) -> str:
 
 RELEASES = "get_data_release_info"
 RELEASE_DATES = f"{BASE_URL}/api/esr/datareleasedates"
+RELEASED = "2026-10-22T08:30:42.67"
+"""The one ``releaseTimeStamp`` of all 44 records of ``get_data_release_info/all``, as printed."""
 
 
 @pytest.fixture
@@ -305,19 +307,32 @@ def test_a_range_into_next_year_reads_the_release_list_first(
     respx_mock: respx.MockRouter,
 ) -> None:
     """2024 to 2027 in 2026: the release list (wheat white's current market year 2027),
-    then the four yearly requests, oldest first. 2025 to 2027 were not recorded for this
-    pair: ``year_2099``'s recorded ``[]`` is moved to their URLs and stands in for the
-    request order only (upstream's ``wheat_white_2027`` recording has 20 rows to Canada),
-    so neither the rows nor ``meta.vintage`` are asserted."""
+    then the four yearly requests, oldest first. 2024 and 2027 replay their recordings,
+    ``wheat_white_canada_2027`` recorded 2026-12-04 with 26 weeks to 2026-11-26; 2025 and
+    2026 were not recorded for this pair: ``year_2099``'s recorded ``[]`` is moved to their
+    URLs and stands in for the request order only, so the rows are 2024's and 2027's. The
+    range ends in the current market year, so the meta names its release from the list the
+    call read, with no request more: ``meta.vintage`` as ESR prints it and
+    ``meta.published_at`` naive and flagged, which no exports body sets
+    (https://github.com/xippios/sdk-usda-esr/issues/70; conventions §4). The list was
+    recorded before the 2027 answer, so its release is older than the newest week: the
+    task names the release that the list states and compares no week with it."""
     route = _serve(
         respx_mock,
         {
             RELEASE_DATES: (RELEASES, "all"),
             _country_url(2024): (COUNTRY, "wheat_white_canada_2024"),
-            **{_country_url(year): (COUNTRY, "year_2099") for year in (2025, 2026, 2027)},
+            **{_country_url(year): (COUNTRY, "year_2099") for year in (2025, 2026)},
+            _country_url(2027): (COUNTRY, "wheat_white_canada_2027"),
         },
     )
     result = tasks.get_weekly_series(WHEAT_WHITE, CANADA, start_year=2024, end_year=2027)
+    recorded = _recorded(COUNTRY, "wheat_white_canada_2024") + _recorded(
+        COUNTRY, "wheat_white_canada_2027"
+    )
+    assert len(result.data) == 54 + 26
+    assert result.data == recorded, "2024's rows, then 2027's, unchanged"
+    assert result.data[-1].week_ending_date == date(2026, 11, 26)
     assert sent_urls(route) == [
         RELEASE_DATES,
         _country_url(2024),
@@ -332,7 +347,9 @@ def test_a_range_into_next_year_reads_the_release_list_first(
         "start_year": 2024,
         "end_year": 2027,
     }
-    assert result.meta.published_at is None
+    assert result.meta.vintage == RELEASED, "wheat white's release time as ESR prints it"
+    assert result.meta.published_at == datetime(2026, 10, 22, 8, 30, 42, 670000)
+    assert result.meta.published_at_naive is True
 
 
 @pytest.mark.usefixtures("in_2026")
@@ -341,7 +358,9 @@ def test_a_range_ending_this_year_reads_the_release_list_first(
 ) -> None:
     """2024 to 2026 in 2026: a market year named by the current year may not be released yet
     (https://github.com/xippios/sdk-usda-esr/pull/10), so the release list comes first, then the
-    three yearly requests. ``year_2099``'s ``[]`` at 2025 and 2026 stands in for the order only."""
+    three yearly requests. ``year_2099``'s ``[]`` at 2025 and 2026 stands in for the order only.
+    The range ends before wheat white's current market year, 2027, so the meta names no
+    release, although the list was read (https://github.com/xippios/sdk-usda-esr/issues/70)."""
     route = _serve(
         respx_mock,
         {
@@ -351,13 +370,15 @@ def test_a_range_ending_this_year_reads_the_release_list_first(
             _country_url(2026): (COUNTRY, "year_2099"),
         },
     )
-    tasks.get_weekly_series(WHEAT_WHITE, CANADA, start_year=2024, end_year=2026)
+    result = tasks.get_weekly_series(WHEAT_WHITE, CANADA, start_year=2024, end_year=2026)
     assert sent_urls(route) == [
         RELEASE_DATES,
         _country_url(2024),
         _country_url(2025),
         _country_url(2026),
     ], "four requests"
+    assert (result.meta.vintage, result.meta.published_at) == (None, None)
+    assert result.meta.published_at_naive is False
 
 
 @pytest.mark.usefixtures("in_2026")
@@ -385,6 +406,7 @@ def test_a_range_ending_before_this_year_reads_no_release_list(
         _country_url(2025),
     ], "the second range's 2024 is the cache's"
     assert sent_urls(releases) == [], "no release list for either range"
+    assert (historical.meta.vintage, historical.meta.published_at) == (None, None)
 
 
 RANGE_REFUSED = (
@@ -622,8 +644,9 @@ def test_list_countries_names_the_unknown_destination() -> None:
 def test_every_country_of_wheat_white_2027(
     replay_fixture: Callable[[str, str], respx.Route],
 ) -> None:
-    """Wheat white's current market year in 2026: the release list is read first, and the
-    answer holds 9990 like any destination."""
+    """Wheat white's current market year in 2026: the release list is read first, the
+    answer holds 9990 like any destination, and the meta names the release of the current
+    market year as ESR prints it (https://github.com/xippios/sdk-usda-esr/issues/70)."""
     releases = replay_fixture(RELEASES, "all")
     replay_fixture(ALL, "wheat_white_2027")
     result = tasks.get_exports(WHEAT_WHITE, 2027)
@@ -632,7 +655,8 @@ def test_every_country_of_wheat_white_2027(
     assert len({r.country_code for r in result.data}) == 22
     assert UNKNOWN in {r.country_code for r in result.data}
     assert max(r.week_ending_date for r in result.data) == date(2026, 10, 15)
-    assert result.meta.vintage is None
+    assert result.meta.vintage == RELEASED
+    assert result.meta.published_at_naive is True
 
 
 # validation, before any request
@@ -888,11 +912,17 @@ def test_an_unreleased_market_year_over_http(replay_fixture: ReplayFixture) -> N
 async def test_the_series_tool_states_the_most_one_call_spends() -> None:
     """Ten market years and the release list are 11 requests, and core's four attempts for
     each make 44: the description an agent reads says so (conventions §8; sdk-core ADR-0061,
-    decision 8; way P4 of https://github.com/xippios/sdk-usda-esr/issues/62)."""
+    decision 8; way P4 of https://github.com/xippios/sdk-usda-esr/issues/62). It says when the
+    meta names a release: where the call reads the release list and the list names
+    ``end_year`` as the commodity's current market year
+    (https://github.com/xippios/sdk-usda-esr/issues/70)."""
     tools = {tool.name: tool for tool in await server.list_tools()}
     description = " ".join((tools["usda_esr_get_weekly_series"].description or "").split())
     assert "at most 11 requests, 44 attempts with retries" in description
     assert "meta.notes" in description, "the note on the market years is named"
-    assert "since the records state no release: ``get_release_dates`` gives it" in description, (
-        "why the vintage is empty, and where the release is (sdk-usda-esr#67; conventions §4)"
-    )
+    assert (
+        "Where the list is read and names ``end_year`` as current, ``meta.vintage`` is its "
+        "release time as ESR prints it and ``meta.published_at`` that time without a zone; "
+        "otherwise both stay empty"
+    ) in description, "when the release is named, and how (sdk-usda-esr#70; conventions §4)"
+    assert "since the records state no release" not in description

@@ -59,11 +59,35 @@ An exports answer holds one record per destination and week, each with `commodit
 `nextMYOutstandingSales` and `nextMYNetSales`), `unitId` and `weekEndingDate`, a midnight
 without a zone (`2023-06-01T00:00:00`). `currentMYNetSales` can be negative. Wheat white
 (104) to Canada (1220) is 54 weeks in market year 2024, from 2023-06-01 to 2024-06-06, and
-53 weeks in 2023, from 2022-06-02 to 2023-06-01.
+53 weeks in 2023, from 2022-06-02 to 2023-06-01. In its current market year, 2027, it was 26
+weeks on 2026-12-04, from 2026-06-04 to 2026-11-26.
 
-Probe: 2026-10-25 and 2026-10-28, `ESRData_GetCountryData`; samples
-`tests/fixtures/get_country_data/wheat_white_canada_2024.json`, recorded 2026-10-25, and
-`tests/fixtures/get_country_data/wheat_white_canada_2023.json`, recorded 2026-10-28.
+Probe: 2026-10-25, 2026-10-28 and 2026-12-04, `ESRData_GetCountryData`; samples
+`tests/fixtures/get_country_data/wheat_white_canada_2024.json`, recorded 2026-10-25,
+`tests/fixtures/get_country_data/wheat_white_canada_2023.json`, recorded 2026-10-28, and
+`tests/fixtures/get_country_data/wheat_white_canada_2027.json`, recorded 2026-12-04.
+
+### The quantities in each unit
+
+A record's `unitId` is its commodity's unit in the commodities list, and its eight
+quantities are whole numbers in each of the five units, none null: All Upland Cotton (1404)
+in running bales (2), 1,587 records to every country in market year 2026; whole cattle hides
+(1601) in pieces (3), 1,007 records in 2025; unsplit cattle wet blues (1606) in NUMBER (4),
+829 records in 2025; other cattle hides and skins (1605) in pounds (5), 71 records in 2025;
+and fresh, chilled or frozen muscle cuts of beef (1701) in metric tons (1), 3,600 records in
+2025. The calendar-year market year 2025 of the last four runs to the week ending
+2026-01-01. Of the three commodities in NUMBER, 1604, 1606 and 1607, cattle hides cut into
+croupons (1604) answered `[]` for market year 2025, and 1607 was not asked. The recordings of
+1404, 1601, 1606 and 1701 keep the newest weeks of their answers, each with the answer's
+count of records.
+
+Probe: 2026-12-04, `ESRData_GetAllCountriesData`; samples
+`tests/fixtures/get_all_countries_data/all_upland_cotton_2026.json`,
+`tests/fixtures/get_all_countries_data/hides_1601_2025.json`,
+`tests/fixtures/get_all_countries_data/hides_1606_2025.json`,
+`tests/fixtures/get_all_countries_data/hides_1605_2025.json`,
+`tests/fixtures/get_all_countries_data/beef_muscle_cuts_2025.json` and
+`tests/fixtures/get_all_countries_data/hides_1604_2025.json`, each recorded 2026-12-04.
 
 ### A week that straddles two market years comes in each
 
@@ -119,14 +143,16 @@ Probe: 2026-10-25, `ESRData_GetDataReleaseInfo`; sample
 
 HTTP 200 with `[]` answers an unknown commodity (999), an unknown country (9999), a market
 year far ahead (2099) and valid codes without exports (rye, 501, to every country in market
-year 2024). An empty answer is no error, and it cannot tell an unknown code from a known
-one without exports.
+year 2024, and cattle hides cut into croupons, 1604, in 2025). An empty answer is no error,
+and it cannot tell an unknown code from a known one without exports.
 
-Probe: 2026-10-25, `ESRData_GetCountryData` and `ESRData_GetAllCountriesData`; samples
+Probe: 2026-10-25 and 2026-12-04, `ESRData_GetCountryData` and
+`ESRData_GetAllCountriesData`; samples
 `tests/fixtures/get_country_data/unknown_commodity.json`,
 `tests/fixtures/get_country_data/unknown_country.json`,
-`tests/fixtures/get_country_data/year_2099.json` and
-`tests/fixtures/get_all_countries_data/rye_2024.json`.
+`tests/fixtures/get_country_data/year_2099.json`,
+`tests/fixtures/get_all_countries_data/rye_2024.json` and
+`tests/fixtures/get_all_countries_data/hides_1604_2025.json`, recorded 2026-12-04.
 
 ### A market year not yet released
 
