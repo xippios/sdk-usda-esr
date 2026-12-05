@@ -455,8 +455,9 @@ async def get_exports_async(
             destination). Compared by equality after the one request, since ESR takes no
             week; a date that ends no week of an answer with rows is refused after it with
             ``InvalidRequestError``, naming the nearest week ending dates, and one after the
-            newest week of the commodity's current market year with ``NotFoundError``, naming
-            that week; an answer without rows stays empty. Omit it (``None``) for every week.
+            newest week of the commodity's current market year, where the call reads the
+            release list, with ``NotFoundError``, naming that week; an answer without rows
+            stays empty. Omit it (``None``) for every week.
     """
     validate_commodity_code(commodity_code)
     validate_market_year(market_year)
