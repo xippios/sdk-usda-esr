@@ -80,7 +80,12 @@ ESR answers a market year it has not released with an empty list, as it answers 
 without exports, so `get_exports` raises `NotFoundError` for a market year past the
 commodity's current one, naming it (`get_release_dates` names it too; wheat: 2027 in October
 2026). For a market year from the current calendar year on it reads the release list first,
-one request more: one call sends at most 2 requests. An empty list means no exports. A market
+one request more: one call sends at most 2 requests. Where the list names the market year
+asked as the commodity's current one, `meta.vintage` is the commodity's release time as ESR
+prints it and `meta.retrieved_at` the older of the list's time and the rows'; for any other
+market year `meta.vintage` and `meta.published_at` stay `None`, since the rows state no release
+and the list's time, the commodity's last release, may be another market year's. An empty list
+means no exports. A market
 year ESR holds no data for, such as 1900, which ESR answers with HTTP 404 and an empty body,
 is the empty list with a note in `meta.notes` that names that answer.
 
@@ -95,7 +100,11 @@ len(week.data)  # 11: one row per destination of the week ending 2024-08-01
 ```
 
 A date that ends no week of an answer with rows raises `InvalidRequestError` naming the two
-nearest week ending dates, 2024-07-25 and 2024-08-01 for 2024-07-31.
+nearest week ending dates, 2024-07-25 and 2024-08-01 for 2024-07-31. A date after the newest
+week of the commodity's current market year, where the call reads the release list, is a week
+ESR has not released and raises `NotFoundError` naming the newest week: for wheat white to
+Canada in market year 2027, recorded with its weeks to 2026-11-26, 2026-12-03 names
+2026-11-26.
 
 `get_weekly_series` makes the request `get_exports` makes for one country once per market
 year from `start_year` to `end_year`, at most 10 market years per call, and only orders the

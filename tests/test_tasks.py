@@ -819,7 +819,7 @@ async def test_week_ending_date_over_mcp(
 ) -> None:
     """Recorded: cottonseed 2024 over MCP, the date as JSON text; one week of every destination
     fits the cap, and a date that ends no week is the tool's error. The argument's line under
-    ``Args:`` reaches the tool's input schema (conventions §8)."""
+    ``Args:`` reaches the tool's input schema (conventions §8) and names both refusals."""
     route = replay_fixture(ALL, "cottonseed_2024")
     arguments: dict[str, int | str] = {"commodity_code": 1201, "market_year": 2024}
     payload = await mcp_call(
@@ -837,6 +837,12 @@ async def test_week_ending_date_over_mcp(
     tools = {tool.name: tool for tool in await server.list_tools()}
     schema = tools["usda_esr_get_exports"].input_schema["properties"]["week_ending_date"]
     assert "weekEndingDate" in schema["description"]
+    line = " ".join(schema["description"].split())
+    assert "is refused after it with ``InvalidRequestError``, naming the nearest" in line
+    assert (
+        "one after the newest week of the commodity's current market year, where the call "
+        "reads the release list, with ``NotFoundError``, naming that week"
+    ) in line, "both refusals and the condition of the second, which January's window lacks"
 
 
 def test_week_ending_date_over_http(replay_fixture: Callable[[str, str], respx.Route]) -> None:
@@ -1403,6 +1409,117 @@ def test_the_week_s_refusal_names_the_release_list_where_the_call_read_it(
     ]
 
 
+WEEK_UNRELEASED = (
+    "week_ending_date 2026-12-03 is after the newest week of ESR's answer for commodity 104, "
+    "country 1220, market year 2027, the week ending 2026-11-26, and the release list names "
+    "that market year as the commodity's current one, whose later weeks ESR has not released "
+    "yet. The release list was read, the exports were requested and no row is returned: pass "
+    "2026-11-26 or an earlier week ending date, or omit week_ending_date for every week."
+)
+
+
+@pytest.mark.usefixtures("in_2026")
+def test_a_week_after_the_newest_of_the_current_market_year_is_not_found(
+    replay_fixture: Callable[[str, str], respx.Route],
+) -> None:
+    """Recorded 2026-12-04: wheat white to Canada in market year 2027, the current one in the
+    release list, 26 weeks to 2026-11-26. The Thursday after its newest week is a week ESR has
+    not released, no malformed request, so it is refused with ``NotFoundError`` naming the
+    newest week (conventions §4, a period after the latest released one; sdk-core ADR-0007;
+    https://github.com/xippios/sdk-usda-esr/issues/109). A Wednesday between two weeks of the
+    same answer ends no week and stays ``InvalidRequestError`` naming the nearest, as a date
+    after the newest week of a market year that is not the current one does
+    (``test_a_date_that_ends_no_week_is_refused_naming_the_nearest``, ``after_the_last_week``).
+    Each refusal comes after the list and the exports, the second call's the cache's."""
+    releases = replay_fixture(RELEASES, "all")
+    exports = replay_fixture(COUNTRY, "wheat_white_canada_2027")
+    with pytest.raises(NotFoundError) as unreleased:
+        tasks.get_exports(
+            WHEAT_WHITE, 2027, country_code=CANADA, week_ending_date=date(2026, 12, 3)
+        )
+    assert str(unreleased.value) == WEEK_UNRELEASED
+    assert unreleased.value.source == "usda-esr"
+    with pytest.raises(InvalidRequestError) as between:
+        tasks.get_exports(
+            WHEAT_WHITE, 2027, country_code=CANADA, week_ending_date=date(2026, 11, 25)
+        )
+    assert str(between.value) == (
+        "week_ending_date 2026-11-25 ends no week of ESR's answer for commodity 104, country "
+        "1220, market year 2027; the week ending dates of the answer nearest to it: 2026-11-19, "
+        "2026-11-26. The release list was read, the exports were requested and no row is "
+        "returned: pass one of those dates, or omit week_ending_date for every week."
+    )
+    assert (releases.call_count, exports.call_count) == (1, 1)
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("in_2026")
+@pytest.mark.parametrize("first", ["release_list", "rows"])
+async def test_retrieved_at_is_the_oldest_answer_where_the_list_names_the_release(
+    replay_fixture: ReplayFixture, first: str
+) -> None:
+    """Recorded: the release list and wheat white to Canada in market year 2027, its current
+    one. Where the list names the release, the meta takes it from the list, which core's cache
+    can hold up to 300 s longer than the rows, so ``meta.retrieved_at`` is the oldest of the
+    two answers' times, as for any task that assembles several (conventions §4;
+    https://github.com/xippios/sdk-core/issues/479;
+    https://github.com/xippios/sdk-usda-esr/issues/108). One answer is read before the task,
+    so that the cache holds it from the older time, and each time is read back from the
+    cache after it."""
+    replay_fixture(RELEASES, "all")
+    replay_fixture(COUNTRY, "wheat_white_canada_2027")
+    if first == "release_list":
+        await api.get_data_release_info()
+    else:
+        await api.get_country_data(WHEAT_WHITE, CANADA, 2027)
+    result = await tasks.get_exports_async(WHEAT_WHITE, 2027, country_code=CANADA)
+    listed = (await api.get_data_release_info()).retrieved_at
+    rows = (await api.get_country_data(WHEAT_WHITE, CANADA, 2027)).retrieved_at
+    assert result.meta.vintage == RELEASED
+    assert result.meta.retrieved_at == min(listed, rows)
+    assert result.meta.retrieved_at == (listed if first == "release_list" else rows)
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("in_2026")
+async def test_an_empty_404_in_the_current_market_year_takes_the_list_s_time(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """ESR's empty 404 for wheat white's current market year, 2027, carries no time of its
+    own, and the answer names its release from the list, so ``meta.retrieved_at`` is the
+    list's time, where it was the time the task answered
+    (https://github.com/xippios/sdk-usda-esr/issues/108; conventions §4). NOT RECORDED there:
+    ``year_1900``'s recorded empty 404 of the every-country form is served at the 2027 path
+    (conventions §10, kind 3)."""
+    replay_fixture(RELEASES, "all")
+    replay_fixture(ALL, "year_1900", url=f"{EXPORTS}/104/allCountries/marketYear/2027")
+    listed = (await api.get_data_release_info()).retrieved_at
+    result = await tasks.get_exports_async(WHEAT_WHITE, 2027)
+    assert result.data == []
+    assert result.meta.vintage == RELEASED
+    assert result.meta.retrieved_at == listed
+
+
+@pytest.mark.anyio
+@pytest.mark.usefixtures("in_2026")
+async def test_a_year_whose_answer_names_no_release_keeps_the_rows_time(
+    replay_fixture: ReplayFixture,
+) -> None:
+    """2026 in 2026 reads the release list, which names 2027 as wheat white's current market
+    year, so the answer names no release and takes nothing from the list: ``meta.retrieved_at``
+    is the rows' time, though the list was read before them
+    (https://github.com/xippios/sdk-usda-esr/issues/108). ``year_2099``'s recorded ``[]`` at
+    the 2026 URL stands in for the exports and the test asserts only the times, which no body
+    sets: NOT RECORDED there (conventions §10, kind 3)."""
+    replay_fixture(RELEASES, "all")
+    replay_fixture(COUNTRY, "year_2099", url=f"{EXPORTS}/104/countryCode/1220/marketYear/2026")
+    await api.get_data_release_info()
+    result = await tasks.get_exports_async(WHEAT_WHITE, 2026, country_code=CANADA)
+    rows = (await api.get_country_data(WHEAT_WHITE, CANADA, 2026)).retrieved_at
+    assert result.meta.vintage is None
+    assert result.meta.retrieved_at == rows
+
+
 @pytest.mark.usefixtures("in_2026")
 def test_get_exports_of_a_commodity_the_release_list_lacks(
     monkeypatch: pytest.MonkeyPatch, respx_mock: respx.MockRouter
@@ -1473,8 +1590,14 @@ async def test_the_exports_tool_states_its_refusal_and_its_requests() -> None:
     where the call reads the release list and the list names the market year asked as the
     commodity's current one, and not in January's window, when a calendar-year commodity's
     current market year comes before the calendar year and reads no list
-    (https://github.com/xippios/sdk-usda-esr/issues/70). The
-    cap's note states it too and names both filters, ``country_code`` and ``week_ending_date``
+    (https://github.com/xippios/sdk-usda-esr/issues/70), and why both stay empty otherwise:
+    the rows state no release, and the list's time, the commodity's last release, may be
+    another market year's, which conventions §4 ask the docstring to say
+    (https://github.com/xippios/sdk-usda-esr/issues/107). The reason takes the place of two
+    sentences that moved to the lines of their arguments under ``Args:``, which reach the
+    tool's input schema: that codes and the year are checked before any request, and the
+    size of an answer for every country and for one. The cap's note states the requests too
+    and names both filters, ``country_code`` and ``week_ending_date``
     (https://github.com/xippios/sdk-usda-esr/issues/36). The family's test holds the
     description under 1,000 characters."""
     tools = {tool.name: tool for tool in await server.list_tools()}
@@ -1485,12 +1608,21 @@ async def test_the_exports_tool_states_its_refusal_and_its_requests() -> None:
     assert "(1900) answers the empty list with a note" in description
     assert "(1900) raises" not in description
     assert "at most 2 requests, 8 attempts with retries" in description
-    assert (
+    assert description.endswith(
         "Where the list is read and names ``market_year`` as current, ``meta.vintage`` is its "
         "release time as ESR prints it and ``meta.published_at`` that time without a zone; "
-        "otherwise both stay empty"
-    ) in description, "when the release is named, and how (sdk-usda-esr#70; conventions §4)"
-    assert "since the records state no release" not in description
+        "otherwise both stay empty, since the rows state no release and the list's time may be "
+        "another market year's."
+    ), "when the release is named, how, and why not otherwise (sdk-usda-esr#70, #107; §4)"
+    schema = tools["usda_esr_get_exports"].input_schema["properties"]
+    lines = {name: " ".join(schema[name]["description"].split()) for name in schema}
+    assert "is refused before any request, naming the closest codes" in lines["commodity_code"]
+    assert "checked before any request" in lines["market_year"]
+    assert "is refused before any request, naming the closest codes" in lines["country_code"]
+    assert (
+        "over 1,000 rows for some commodities, where one country is up to 54"
+        in (lines["country_code"])
+    )
     note = tasks.MCP_CAPS["get_exports"].note
     assert note is not None
     assert "pass country_code, " in note

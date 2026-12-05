@@ -61,7 +61,11 @@ the package does with it; `_client.classify` maps ESR's own answers once.
   `week_ending_date`, named after `weekEndingDate`, keeps one week's rows after the one
   request, compared by equality, and refuses a date that ends no week of an answer with rows,
   naming the two nearest week ending dates; the cap's note names it beside `country_code`
-  (https://github.com/xippios/sdk-usda-esr/issues/36). The cap is paged and keeps the newest
+  (https://github.com/xippios/sdk-usda-esr/issues/36). A date after the newest week of the
+  commodity's current market year, where the call reads the release list, is a week ESR has
+  not released, refused with `NotFoundError` naming that week, and every other such date with
+  `InvalidRequestError` (`tasks._one_week`; conventions §4; sdk-core ADR-0007;
+  https://github.com/xippios/sdk-usda-esr/issues/109). The cap is paged and keeps the newest
   weeks: a continuation runs the task again, which core's cache answers. `get_weekly_series`
   makes one request per market year, at most 10 per call (`tasks.SERIES`, core's `Ceiling`) in
   Python, over HTTP and over MCP alike, and over MCP keeps the same cap, about three market
@@ -112,13 +116,18 @@ the package does with it; `_client.classify` maps ESR's own answers once.
   from the calendar year on, set `meta.vintage` to the commodity's `releaseTimeStamp` as
   upstream prints it and `meta.published_at` to its parsed time with
   `meta.published_at_naive`, from the list that `tasks._check_released` reads anyway, with no
-  request more; every other market year leaves both `None` (`tasks._release_meta`;
+  request more; every other market year leaves both `None` (`tasks._current`;
   https://github.com/xippios/sdk-usda-esr/issues/70, the maintainer's decision of
-  2026-12-04). In January, until ESR releases a week of the new year, a calendar-year
-  commodity's current market year is the year before, its call reads no list, and its answer
-  names none; each docstring says so. The list and the exports are two reads, each kept by
-  core's cache for 300 s on its own path, so an answer read across a release can name the
-  release before or after the one its rows come from (`tasks._release_meta`).
+  2026-12-04), and the docstrings of both tasks say why: the rows state no release, and the
+  list's time, the commodity's last release, may be another market year's (conventions §4;
+  https://github.com/xippios/sdk-usda-esr/issues/107). In January, until ESR releases a week
+  of the new year, a calendar-year commodity's current market year is the year before, its
+  call reads no list, and its answer names none; each docstring says so. The list and the
+  exports are two reads, each kept by core's cache for 300 s on its own path, so where the
+  list names the release, `meta.retrieved_at` is the oldest of the list's time and the rows'
+  (conventions §4; https://github.com/xippios/sdk-usda-esr/issues/108), and an answer read
+  across a release can name the release before or after the one its rows come from
+  (`tasks._release_meta`).
   `get_release_dates`' `meta.published_at` is the newest `releaseTimeStamp` as upstream gives it, naive,
   with `meta.published_at_naive` set, since no page states its zone and none is
   invented (`docs/upstream/OBSERVED.md`, "The zone of `releaseTimeStamp`"); its

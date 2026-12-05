@@ -352,6 +352,39 @@ def test_a_range_into_next_year_reads_the_release_list_first(
     assert result.meta.published_at_naive is True
 
 
+@pytest.mark.anyio
+@pytest.mark.usefixtures("in_2026")
+async def test_a_series_that_names_the_release_gives_the_oldest_time(
+    respx_mock: respx.MockRouter,
+) -> None:
+    """2026 to 2027 in 2026, the release list read before the task: the range ends in wheat
+    white's current market year, so the meta names its release from the list, which core's
+    cache can hold up to 300 s longer than the yearly answers, and ``meta.retrieved_at`` is
+    the oldest of the three answers' times, the list's (conventions §4;
+    https://github.com/xippios/sdk-core/issues/479;
+    https://github.com/xippios/sdk-usda-esr/issues/108). 2027 replays its recording, and
+    ``year_2099``'s recorded ``[]`` at the 2026 URL stands in for a year with a time of its
+    own; the test asserts only the times, which no body sets."""
+    _serve(
+        respx_mock,
+        {
+            RELEASE_DATES: (RELEASES, "all"),
+            _country_url(2026): (COUNTRY, "year_2099"),
+            _country_url(2027): (COUNTRY, "wheat_white_canada_2027"),
+        },
+    )
+    listed = (await api.get_data_release_info()).retrieved_at
+    result = await tasks.get_weekly_series_async(
+        WHEAT_WHITE, CANADA, start_year=2026, end_year=2027
+    )
+    rows = [
+        (await api.get_country_data(WHEAT_WHITE, CANADA, year)).retrieved_at
+        for year in (2026, 2027)
+    ]
+    assert result.meta.vintage == RELEASED
+    assert result.meta.retrieved_at == min(listed, *rows) == listed
+
+
 @pytest.mark.usefixtures("in_2026")
 def test_a_range_ending_this_year_reads_the_release_list_first(
     respx_mock: respx.MockRouter,
@@ -915,14 +948,18 @@ async def test_the_series_tool_states_the_most_one_call_spends() -> None:
     decision 8; way P4 of https://github.com/xippios/sdk-usda-esr/issues/62). It says when the
     meta names a release: where the call reads the release list and the list names
     ``end_year`` as the commodity's current market year
-    (https://github.com/xippios/sdk-usda-esr/issues/70)."""
+    (https://github.com/xippios/sdk-usda-esr/issues/70), and why both stay empty otherwise:
+    the rows state no release, and the list's time, the commodity's last release, may be
+    another market year's, which conventions §4 ask the docstring to say
+    (https://github.com/xippios/sdk-usda-esr/issues/107). The family's test holds the
+    description under 1,000 characters."""
     tools = {tool.name: tool for tool in await server.list_tools()}
     description = " ".join((tools["usda_esr_get_weekly_series"].description or "").split())
     assert "at most 11 requests, 44 attempts with retries" in description
     assert "meta.notes" in description, "the note on the market years is named"
-    assert (
+    assert description.endswith(
         "Where the list is read and names ``end_year`` as current, ``meta.vintage`` is its "
         "release time as ESR prints it and ``meta.published_at`` that time without a zone; "
-        "otherwise both stay empty"
-    ) in description, "when the release is named, and how (sdk-usda-esr#70; conventions §4)"
-    assert "since the records state no release" not in description
+        "otherwise both stay empty, since the rows state no release and the list's time may be "
+        "another market year's."
+    ), "when the release is named, how, and why not otherwise (sdk-usda-esr#70, #107; §4)"
