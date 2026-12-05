@@ -840,9 +840,9 @@ async def test_week_ending_date_over_mcp(
     line = " ".join(schema["description"].split())
     assert "is refused after it with ``InvalidRequestError``, naming the nearest" in line
     assert (
-        "one after the newest week of the commodity's current market year with "
-        "``NotFoundError``, naming that week"
-    ) in line, "both refusals (https://github.com/xippios/sdk-usda-esr/issues/109)"
+        "one after the newest week of the commodity's current market year, where the call "
+        "reads the release list, with ``NotFoundError``, naming that week"
+    ) in line, "both refusals and the condition of the second, which January's window lacks"
 
 
 def test_week_ending_date_over_http(replay_fixture: Callable[[str, str], respx.Route]) -> None:
