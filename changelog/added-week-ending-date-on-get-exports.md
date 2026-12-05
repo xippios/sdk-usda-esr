@@ -3,7 +3,7 @@
   week_ending_date=date(2024, 8, 1))` is the 11 destinations of cottonseed's week ending
   2024-08-01. A date after the newest week of the commodity's current market year, where the
   call reads the release list, raises `NotFoundError` naming that week, as a week ESR has not
-  released; any other date that ends no week of an answer with rows raises
+  released. Any other date that ends no week of an answer with rows raises
   `InvalidRequestError` naming the two nearest week ending dates, and the MCP tool's cap note
   names the argument. (https://github.com/xippios/sdk-usda-esr/issues/36,
   https://github.com/xippios/sdk-usda-esr/issues/109)
