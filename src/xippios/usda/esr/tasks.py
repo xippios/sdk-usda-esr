@@ -72,11 +72,14 @@ A ranking and a selection of the newest week are no task of a source package (co
 ``get_exports``' argument ``week_ending_date``, upstream's ``weekEndingDate``, which keeps that
 week's records after the one request, since upstream takes no week, as ``commodity_code`` of
 ``get_release_dates`` keeps one record (conventions §14, sentence 4;
-https://github.com/xippios/sdk-usda-esr/issues/36). A date after the newest week of the
-commodity's current market year, where the release list names it, is a week ESR has not
-released and is refused with ``NotFoundError`` naming that week, and any other date that ends
-no week with ``InvalidRequestError`` (conventions §4; sdk-core ADR-0007;
-https://github.com/xippios/sdk-usda-esr/issues/109). A market year that ESR holds no data for,
+https://github.com/xippios/sdk-usda-esr/issues/36). A date whole weeks after the newest week of
+the commodity's current market year, where the release list names it, up to the week that
+holds the market year's last day, is a week ESR has not released and is refused with
+``NotFoundError`` naming the newest week, and any other date that ends no week, one on another
+weekday or past that last week among them, with ``InvalidRequestError`` (conventions §4;
+sdk-core ADR-0007;
+https://github.com/xippios/sdk-usda-esr/issues/109,
+https://github.com/xippios/sdk-usda-esr/issues/113). A market year that ESR holds no data for,
 its empty 404, is the empty list with a note naming that answer, so that a caller tells it from
 a year without exports (https://github.com/xippios/sdk-usda-esr/issues/88). ``get_weekly_series``
 (https://github.com/xippios/sdk-usda-esr/pull/5) puts together and orders the records of the
@@ -119,8 +122,9 @@ case-insensitive substring match on codes, as digits, on names and, for countrie
 (``xippios.core.matches``).
 """
 
+import math
 from collections.abc import Callable, Mapping
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import NamedTuple
 
 from xippios.core import (
@@ -343,13 +347,30 @@ def _check_week(week_ending_date: object) -> None:
         )
 
 
+def _last_week(newest: date, year_end: date) -> date:
+    """The last week ending date that a market year can hold, the week that holds its last day.
+
+    ESR's weeks end seven days apart, on the weekday of the answer's own week ending dates, so
+    the last week is the first of them on or after ``year_end``, counted from the answer's
+    newest week: wheat white's market year 2027 ends on Monday 2027-05-31, in the week ending
+    Thursday 2027-06-03, which ESR answers in both market years that the week straddles. Where
+    the newest week already holds that day, it is the last.
+
+    Args:
+        newest: The answer's newest week ending date, e.g. ``date(2026, 11, 26)``.
+        year_end: The release record's ``market_year_end``, e.g. ``date(2027, 5, 31)``.
+    """
+    weeks = max(0, math.ceil((year_end - newest).days / 7))
+    return newest + timedelta(weeks=weeks)
+
+
 def _one_week(
     records: list[CommodityData],
     week_ending_date: date,
     what: str,
     *,
     listed: bool,
-    current: bool,
+    year_end: date | None,
 ) -> list[CommodityData]:
     """The records of the week ending on ``week_ending_date``, in ESR's order, unchanged.
 
@@ -359,29 +380,34 @@ def _one_week(
     and stays empty. A date that no record ends is refused after the request, since an empty
     list would read as a week without exports, in one of two ways.
 
-    A date after the answer's newest week, where the release list names the market year as the
-    commodity's current one, is a week ESR has not released, no malformed request: it is
-    refused with ``NotFoundError`` naming that newest week, as a period after the latest
-    released one is (conventions §4; sdk-core ADR-0007;
-    https://github.com/xippios/sdk-usda-esr/issues/109). Any other date, one after the last week
-    of an earlier market year among them, is refused with ``InvalidRequestError`` naming the
-    answer's two week ending dates nearest to it in date order; core's ``nearest`` matches
-    integer codes, so the package sorts the dates by their distance in days itself, the earlier
-    of two equally near first. Each refusal says what the call sent: the exports, after the
-    release list where ``_check_released`` read it, as its own refusals say the read
-    (conventions §5).
+    A date whole weeks after the answer's newest week, where the release list names the market
+    year as the commodity's current one, up to the last week that market year can hold, the week
+    that holds the record's ``market_year_end`` (``_last_week``), is a week ESR has not released,
+    no malformed request: it is refused with ``NotFoundError`` naming that newest week, as a
+    period after the latest released one is (conventions §4; sdk-core ADR-0007;
+    https://github.com/xippios/sdk-usda-esr/issues/109). Any other date ends no week that ESR
+    will release in the market year asked and is refused with ``InvalidRequestError`` naming the
+    answer's two week ending dates nearest to it in date order: one after the last week of an
+    earlier market year, one after the last week of the current one, and one after the newest
+    week on another weekday, since ESR's weeks end seven days apart, among them
+    (https://github.com/xippios/sdk-usda-esr/issues/113). Core's ``nearest`` matches integer
+    codes, so the package sorts the dates by their distance in days itself, the earlier of two
+    equally near first. Each refusal says what the call sent: the exports, after the release
+    list where ``_check_released`` read it, as its own refusals say the read (conventions §5).
 
     Args:
         records: The exports answer, e.g. cottonseed 2024 for every country.
         week_ending_date: The date the caller named, e.g. ``date(2024, 8, 1)``.
         what: What was asked for, e.g. ``"commodity 1201, every country, market year 2024"``.
         listed: Whether the call read the release list before the exports.
-        current: Whether that list names the market year asked as the commodity's current one,
-            which ``_current`` tells.
+        year_end: The record's ``market_year_end`` where that list names the market year asked
+            as the commodity's current one, which ``_current`` tells, e.g.
+            ``date(2027, 5, 31)``; ``None`` otherwise.
 
     Raises:
-        NotFoundError: ``week_ending_date`` is after the newest week of the current market
-            year's answer, naming that week and what was sent.
+        NotFoundError: ``week_ending_date`` is whole weeks after the newest week of the
+            current market year's answer and no later than the last week that market year can
+            hold, naming the newest week and what was sent.
         InvalidRequestError: No record's ``week_ending_date`` is ``week_ending_date``, naming
             the nearest week ending dates and what was sent.
     """
@@ -391,7 +417,13 @@ def _one_week(
     weeks = {record.week_ending_date for record in records}
     sent = "The release list was read, the exports were" if listed else "The exports were"
     newest = max(weeks)
-    if current and week_ending_date > newest:
+    later = (week_ending_date - newest).days
+    if (
+        year_end is not None
+        and later > 0
+        and later % 7 == 0  # a week ending day: ESR's weeks end seven days apart
+        and week_ending_date <= _last_week(newest, year_end)
+    ):
         raise NotFoundError(
             f"week_ending_date {week_ending_date.isoformat()} is after the newest week of ESR's "
             f"answer for {what}, the week ending {newest.isoformat()}, and the release list "
@@ -454,10 +486,12 @@ async def get_exports_async(
             ``weekEndingDate``, e.g. ``2024-08-01`` (cottonseed 2024: 11 rows, one per
             destination). Compared by equality after the one request, since ESR takes no
             week; a date that ends no week of an answer with rows is refused after it with
-            ``InvalidRequestError``, naming the nearest week ending dates, and one after the
-            newest week of the commodity's current market year, where the call reads the
-            release list, with ``NotFoundError``, naming that week; an answer without rows
-            stays empty. Omit it (``None``) for every week.
+            ``InvalidRequestError``, naming the nearest week ending dates, and a date whole
+            weeks after the newest week of the commodity's current market year, where the call
+            reads the release list, up to the week that holds the market year's last day, with
+            ``NotFoundError``, naming the newest week; any other date after the newest week,
+            on another weekday or past that last week, is refused with ``InvalidRequestError``
+            too. An answer without rows stays empty. Omit it (``None``) for every week.
     """
     validate_commodity_code(commodity_code)
     validate_market_year(market_year)
@@ -509,7 +543,7 @@ async def get_exports_async(
             week_ending_date,
             what,
             listed=release is not None,
-            current=current is not None,
+            year_end=None if current is None else current.record.market_year_end,
         )
     named = _release_meta(current, [answer.retrieved_at])
     meta = ResultMeta(
@@ -721,8 +755,9 @@ def _current(release: _Release | None, market_year: int) -> _Release | None:
     (https://github.com/xippios/sdk-usda-esr/issues/107). Neither does a market year before the
     calendar year, whose call reads no list: in January, until ESR releases a week of the new
     year, a calendar-year commodity's current market year is the year before and names no
-    release. Where the list names ``market_year`` as current, ``get_exports`` refuses a week
-    after the newest of its answer as one ESR has not released (``_one_week``).
+    release. Where the list names ``market_year`` as current, ``get_exports`` refuses a date
+    whole weeks after the newest week of its answer, up to the week that holds the record's
+    ``market_year_end``, as a week ESR has not released (``_one_week``).
 
     Args:
         release: What ``_check_released`` returned, ``None`` where it read no list.

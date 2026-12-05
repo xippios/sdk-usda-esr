@@ -100,10 +100,14 @@ len(week.data)  # 11: one row per destination of the week ending 2024-08-01
 ```
 
 A date that ends no week of an answer with rows raises `InvalidRequestError` naming the two
-nearest week ending dates, 2024-07-25 and 2024-08-01 for 2024-07-31. A date after the newest
-week of the commodity's current market year, where the call reads the release list, is a week
-ESR has not released and raises `NotFoundError` naming the newest week: for wheat white to
-Canada in market year 2027, recorded with its weeks to 2026-11-26, 2026-12-03 names
+nearest week ending dates, 2024-07-25 and 2024-08-01 for 2024-07-31. A date whole weeks after
+the newest week of the commodity's current market year, where the call reads the release list,
+up to the week that holds the market year's last day, is a week ESR has not released and
+raises `NotFoundError` naming the newest week: for wheat white to Canada in market year 2027,
+recorded with its weeks to 2026-11-26, 2026-12-03 names 2026-11-26. Any other date after the
+newest week ends no week of market year 2027 and raises `InvalidRequestError`: one on another
+weekday, since ESR's weeks end seven days apart, such as Friday 2026-11-27, and one past the
+week ending 2027-06-03 that holds 2027-05-31, such as 2027-06-10, each name 2026-11-19 and
 2026-11-26.
 
 `get_weekly_series` makes the request `get_exports` makes for one country once per market
