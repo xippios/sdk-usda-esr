@@ -61,11 +61,12 @@ the package does with it; `_client.classify` maps ESR's own answers once.
   `week_ending_date`, named after `weekEndingDate`, keeps one week's rows after the one
   request, compared by equality, and refuses a date that ends no week of an answer with rows,
   naming the two nearest week ending dates; the cap's note names it beside `country_code`
-  (https://github.com/xippios/sdk-usda-esr/issues/36). A date after the newest week of the
-  commodity's current market year, where the call reads the release list, up to the week that
-  holds the release record's `market_year_end` (`tasks._last_week`), is a week ESR has not
-  released, refused with `NotFoundError` naming that week, and every other such date, one past
-  that last week among them, with `InvalidRequestError` (`tasks._one_week`; conventions §4;
+  (https://github.com/xippios/sdk-usda-esr/issues/36). A date whole weeks after the newest week
+  of the commodity's current market year, where the call reads the release list, up to the
+  week that holds the release record's `market_year_end` (`tasks._last_week`), is a week ESR
+  has not released, refused with `NotFoundError` naming the newest week, and every other such
+  date, one on another weekday or past that last week among them, since ESR's weeks end seven
+  days apart, with `InvalidRequestError` (`tasks._one_week`; conventions §4;
   sdk-core ADR-0007; https://github.com/xippios/sdk-usda-esr/issues/109,
   https://github.com/xippios/sdk-usda-esr/issues/113). The cap is paged and keeps the newest
   weeks: a continuation runs the task again, which core's cache answers. `get_weekly_series`
