@@ -841,8 +841,11 @@ async def test_week_ending_date_over_mcp(
     assert "is refused after it with ``InvalidRequestError``, naming the nearest" in line
     assert (
         "one after the newest week of the commodity's current market year, where the call "
-        "reads the release list, with ``NotFoundError``, naming that week"
-    ) in line, "both refusals and the condition of the second, which January's window lacks"
+        "reads the release list, up to the week that holds the market year's last day, with "
+        "``NotFoundError``, naming the newest week"
+    ) in line, (
+        "both refusals, the condition of the second, which January's window lacks, and its bound"
+    )
 
 
 def test_week_ending_date_over_http(replay_fixture: Callable[[str, str], respx.Route]) -> None:
@@ -1449,6 +1452,40 @@ def test_a_week_after_the_newest_of_the_current_market_year_is_not_found(
         "2026-11-26. The release list was read, the exports were requested and no row is "
         "returned: pass one of those dates, or omit week_ending_date for every week."
     )
+    assert (releases.call_count, exports.call_count) == (1, 1)
+
+
+@pytest.mark.usefixtures("in_2026")
+def test_a_week_past_the_current_market_year_s_end_is_malformed(
+    replay_fixture: Callable[[str, str], respx.Route],
+) -> None:
+    """Recorded 2026-12-04: wheat white to Canada in market year 2027, 26 weeks to 2026-11-26,
+    and the recorded release list, whose record ends that market year on Monday 2027-05-31.
+    ESR's weeks end on the answer's Thursdays, so the last week the market year can hold is the
+    week ending 2027-06-03, which holds that day: up to it a date is a week ESR has not released
+    and keeps ``NotFoundError`` naming the newest week (``WEEK_UNRELEASED``). A date after it,
+    the next Thursday or one in 2030, is no week of market year 2027, which ESR will never
+    release in it, so it is refused with ``InvalidRequestError`` naming the answer's nearest
+    week ending dates, as a date after the last week of an earlier market year is
+    (https://github.com/xippios/sdk-usda-esr/issues/113; conventions §4, ``InvalidRequestError``
+    stays for a malformed request; sdk-core ADR-0007). Each refusal comes after the list and
+    the exports, the later calls' the cache's."""
+    releases = replay_fixture(RELEASES, "all")
+    exports = replay_fixture(COUNTRY, "wheat_white_canada_2027")
+    with pytest.raises(NotFoundError) as last:
+        tasks.get_exports(WHEAT_WHITE, 2027, country_code=CANADA, week_ending_date=date(2027, 6, 3))
+    assert str(last.value) == WEEK_UNRELEASED.replace("2026-12-03", "2027-06-03")
+    for asked in (date(2027, 6, 10), date(2030, 1, 3)):
+        with pytest.raises(InvalidRequestError) as past:
+            tasks.get_exports(WHEAT_WHITE, 2027, country_code=CANADA, week_ending_date=asked)
+        assert str(past.value) == (
+            f"week_ending_date {asked.isoformat()} ends no week of ESR's answer for commodity "
+            "104, country 1220, market year 2027; the week ending dates of the answer nearest to "
+            "it: 2026-11-19, 2026-11-26. The release list was read, the exports were requested "
+            "and no row is returned: pass one of those dates, or omit week_ending_date for every "
+            "week."
+        )
+        assert past.value.source == "usda-esr"
     assert (releases.call_count, exports.call_count) == (1, 1)
 
 
