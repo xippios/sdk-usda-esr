@@ -4,8 +4,11 @@ sdk-core's conventions §3 keep these notes in one file written by hand, which t
 script neither writes nor checks and ``FETCHED.md`` lists in a row of its own, and give
 each note its evidence: the probe that showed it, its date, its operation and its sample, a
 recording under ``tests/fixtures/``, or its request where the probe kept no answer. A note
-here is a ``###`` section, and its last paragraph, ``Probe:``, names them. ``CLAUDE.md`` and
-``params.py`` keep the package's rules and point here.
+here is a ``###`` section, and its last paragraph, ``Probe:``, names them. The notes on what
+FAS states of its data hold what no page read states, and their last paragraph,
+``Observed:``, names the pages read in place of an operation; the file's opening says so
+(https://github.com/xippios/sdk-usda-esr/issues/110). ``CLAUDE.md`` and ``params.py`` keep
+the package's rules and point here.
 
 Core's family check holds three rules of the file from core 0.4.1 on (sdk-core ADR-0044):
 the row of ``FETCHED.md``, the label and date that open each note's last paragraph, and the
@@ -96,6 +99,38 @@ def test_every_probe_a_note_names_has_its_own_date() -> None:
         for sentence in re.split(r"(?<=\.) (?=[A-Z])", probe):
             if REQUEST.search(sentence):
                 assert DATE.search(sentence), f"{heading}: {sentence}"
+
+
+FAS_STATES = "What FAS states of its data"
+"""The ``##`` section whose notes are observed on pages, each ending ``Observed:``."""
+
+
+def lead(heading: str) -> str:
+    """The text of a ``##`` section before its first note, its lines joined by a space."""
+    section = text().split(f"\n## {heading}\n", 1)[1]
+    return " ".join(section.split("\n### ", 1)[0].split())
+
+
+def test_the_opening_names_both_kinds_of_evidence() -> None:
+    """The opening, the text before the first ``##`` heading, says what the notes hold and how
+    each names its evidence: a probe of the API by its operation under ``Probe:``, and the
+    notes on what FAS states of its data, what no page read states, by the pages read under
+    ``Observed:``, a page of the snapshot by its file and any other by its URL. The section's
+    own lead says the same of its notes (conventions §3, sdk-core ADR-0028, decision 5;
+    https://github.com/xippios/sdk-usda-esr/issues/110)."""
+    opening = " ".join(text().split("\n## ", 1)[0].split())
+    assert "`Probe:`" in opening
+    assert "`Observed:`" in opening
+    assert f'"{FAS_STATES}"' in opening
+    assert "no page read states" in opening
+    section = lead(FAS_STATES)
+    assert "no page read states" in section
+    assert "`Observed:`" in section
+    found = notes()
+    under = text().split(f"\n## {FAS_STATES}\n", 1)[1].split("\n## ", 1)[0]
+    headings = re.findall(r"^### (.+)$", under, flags=re.MULTILINE)
+    assert len(headings) == 3
+    assert all(found[heading][-1].startswith("Observed:") for heading in headings)
 
 
 def test_a_page_a_note_cites_from_the_snapshot_is_a_file_of_fetched_md() -> None:
