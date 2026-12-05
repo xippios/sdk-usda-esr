@@ -1,26 +1,34 @@
 # What ESR does but never documents
 
 Notes, written by hand, on what USDA FAS Export Sales Reporting's API does that no page of
-this snapshot states (sdk-core's conventions §3, sdk-core ADR-0028). The two Swagger
-documents under `openapi/` are the reference for names and parameters: they type the path
-parameters `commodityCode`, `countryCode` and `marketYear` as `int32` and describe every
-operation's answer as HTTP 200 with a schema of `type: object`, and they define no schema
-beside it. The answers' shapes, ESR's empty answers and its refusals below come from the
-wire, and `models.py`, `_client.classify` and `tests/fixtures/` follow it.
-`scripts/refresh_upstream.py` neither writes nor checks this file, and `FETCHED.md` lists
-it in a row of its own.
+this snapshot states (sdk-core's conventions §3, sdk-core ADR-0028), and, under "What FAS
+states of its data", on what no page read states of ESR's data: which quantity each field
+holds, whether the data is released with FAS's weekly summary, and the zone of its release
+time. Those three notes quote what the pages read do state, 7 CFR part 20, which this
+snapshot keeps, and FAS's program page, which it does not, as the evidence of what they leave
+unstated. The two Swagger documents under `openapi/` are the reference for names and
+parameters: they type the path parameters `commodityCode`, `countryCode` and `marketYear` as
+`int32` and describe every operation's answer as HTTP 200 with a schema of `type: object`,
+and they define no schema beside it. The answers' shapes, ESR's empty answers and its
+refusals below come from the wire, and `models.py`, `_client.classify` and `tests/fixtures/`
+follow it. `scripts/refresh_upstream.py` neither writes nor checks this file, and
+`FETCHED.md` lists it in a row of its own.
 
-Each note ends with its probe: the date, the operation, by the `operationId` the snapshot
-gives it, and the sample. A sample recorded as a fixture is named by its path under
-`tests/fixtures/`, whose `recorded_at` gives the time of the request. A probe that kept no
-answer says so and names its request, with its date where the text that held the note
-gave one. The notes moved here on 2026-11-20 from `CLAUDE.md` and the docstring of
-`params.EARLIEST_MARKET_YEAR`; no request was sent to write them. The notes on where ESR's
-data begins come from one run of `scripts/probe_first_years.py` on 2026-12-04, which kept its
-answers outside the repository. The notes on what FAS states of its data quote FAS's program
-page as the maintainer saved it in a browser on 2026-12-04, since it answers 403 to the
-snapshot script: the repository keeps no copy, and the notes name it by its URL, that date and
-its sha256 (the maintainer's decision of 2026-12-04).
+A note on the API ends with its probe, a paragraph that opens `Probe:`: the date, the
+operation, by the `operationId` the snapshot gives it, and the sample. A sample recorded as a
+fixture is named by its path under `tests/fixtures/`, whose `recorded_at` gives the time of
+the request. A probe that kept no answer says so and names its request, with its date where
+the text that held the note gave one. A note on what FAS states of its data ends instead with
+the pages read, in place of an operation, in a paragraph that opens `Observed:`: the date, a
+page of the snapshot by its file under `docs/upstream/pages/` and the sections read, any
+other page by its URL with how it was read, and the probes and recordings of the API that the
+note rests on beside them. The notes moved here on 2026-11-20 from `CLAUDE.md` and the
+docstring of `params.EARLIEST_MARKET_YEAR`; no request was sent to write them. The notes on
+where ESR's data begins come from one run of `scripts/probe_first_years.py` on 2026-12-04,
+which kept its answers outside the repository. The notes on what FAS states of its data quote
+FAS's program page as the maintainer saved it in a browser on 2026-12-04, since it answers
+403 to the snapshot script: the repository keeps no copy, and the notes name it by its URL,
+that date and its sha256 (the maintainer's decision of 2026-12-04).
 
 ## The answers' shapes
 
@@ -252,6 +260,13 @@ Probe: 2026-12-04, `ESRData_GetAllCountriesData`, the 8 requests of
 `GET /api/esr/exports/commodityCode/1601/allCountries/marketYear/1984`.
 
 ## What FAS states of its data
+
+These three notes hold what no page read states of ESR's data: which of the eight quantities
+each field holds, whether FAS's weekly summary and ESR's data are released together, and the
+zone of `releaseTimeStamp`. Each quotes what the pages read do state beside it, 7 CFR part 20
+from the snapshot and FAS's program page from the maintainer's copy, and names them in its
+last paragraph, `Observed:`, in place of an operation, with the three pages of FAS's weekly
+export sales site that answered HTTP 404.
 
 ### The eight quantities
 
