@@ -62,10 +62,12 @@ the package does with it; `_client.classify` maps ESR's own answers once.
   request, compared by equality, and refuses a date that ends no week of an answer with rows,
   naming the two nearest week ending dates; the cap's note names it beside `country_code`
   (https://github.com/xippios/sdk-usda-esr/issues/36). A date after the newest week of the
-  commodity's current market year, where the call reads the release list, is a week ESR has
-  not released, refused with `NotFoundError` naming that week, and every other such date with
-  `InvalidRequestError` (`tasks._one_week`; conventions §4; sdk-core ADR-0007;
-  https://github.com/xippios/sdk-usda-esr/issues/109). The cap is paged and keeps the newest
+  commodity's current market year, where the call reads the release list, up to the week that
+  holds the release record's `market_year_end` (`tasks._last_week`), is a week ESR has not
+  released, refused with `NotFoundError` naming that week, and every other such date, one past
+  that last week among them, with `InvalidRequestError` (`tasks._one_week`; conventions §4;
+  sdk-core ADR-0007; https://github.com/xippios/sdk-usda-esr/issues/109,
+  https://github.com/xippios/sdk-usda-esr/issues/113). The cap is paged and keeps the newest
   weeks: a continuation runs the task again, which core's cache answers. `get_weekly_series`
   makes one request per market year, at most 10 per call (`tasks.SERIES`, core's `Ceiling`) in
   Python, over HTTP and over MCP alike, and over MCP keeps the same cap, about three market
